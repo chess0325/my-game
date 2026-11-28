@@ -67,7 +67,7 @@ function calc(c,t,def,site){
   if(c==='남월국'&&(k==='shield'||k==='spear'))d*=1.2;
   if(c==='서라국')d*=.95;
   if(iron&&(k==='spear'||k==='shield'))d*=1.1;
-                 if(ice&&(k==='bow'||k==='cavalry'))d*=1.1;
+  if(ice&&(k==='bow'||k==='cavalry'))d*=1.1;
   if(merc&&(k==='infantry'||k==='cavalry'))a*=1.1;
   A+=a*n;D+=d*n});
  if(fort)D*=1.1;
