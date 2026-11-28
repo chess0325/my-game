@@ -1335,31 +1335,53 @@ function bgStep(c,st,t){
  if((bar===3||bar===7)&&s===8)riser(c,D,t,STEP*8);
  if((bar===0||bar===4)&&s===0)crash(c,D,t);
 }
+const BGM_FILE='Autobots Reunite (mp3cut.net).mp3';
+const BGM_MAX=0.8;
+let BGM_EL=null;
+
+function bgEl(){
+ if(BGM_EL)return BGM_EL;
+ const a=new Audio(encodeURI(BGM_FILE));
+ a.loop=true;a.preload='auto';a.volume=0;
+ BGM_EL=a;
+ return a;
+}
 function bgTick(){
- const B=AU.bg,c=AU.ctx;if(!c||!B.on)return;
- const mute=isMute(),want=mute?0:1;
- if(B.mute!==want){B.mute=want;AU.master.gain.setTargetAtTime(want,c.currentTime,.05)}
- if(c.state!=='running'){try{c.resume()}catch(e){}return}
- const now=c.currentTime;
- if(B.next<now-.1)B.next=now+.05;
- while(B.next<now+.3){if(!mute){try{bgStep(c,B.step,B.next)}catch(e){}}B.next+=STEP;B.step++}
+ const B=AU.bg,c=AU.ctx,mute=isMute(),want=mute?0:1;
+ if(c&&B.mute!==want){B.mute=want;AU.master.gain.setTargetAtTime(want,c.currentTime,.05)}
+ if(!BGM_EL)return;
+ BGM_EL.muted=mute;
+ if(!B.on)return;
+ const step=B.stopping?(BGM_MAX/Math.max(1,(B.fadeSec||1.5)*20)):(BGM_MAX/16);
+ if(B.stopping){
+  if(BGM_EL.paused||BGM_EL.volume<=step){BGM_EL.volume=0;BGM_EL.pause();try{BGM_EL.currentTime=0}catch(e){}clearInterval(B.timer);B.on=false;B.stopping=false}
+  else BGM_EL.volume=Math.max(0,BGM_EL.volume-step);
+ }else if(!BGM_EL.paused){
+  BGM_EL.volume=Math.min(BGM_MAX,BGM_EL.volume+step);
+ }
 }
 function bgmStart(){
- const c=ctx();if(!c)return;try{c.resume()}catch(e){}
- const B=AU.bg,g=AU.bgm.gain,t=c.currentTime;
- if(B.on&&!B.stopping)return;
- if(B.stopping){clearTimeout(B.killT);B.stopping=false;g.cancelScheduledValues(t);g.setValueAtTime(g.value,t);g.linearRampToValueAtTime(BGM_VOL,t+.4);return}
- B.on=true;B.step=0;B.next=t+.08;B.mute=-1;
- g.cancelScheduledValues(t);g.setValueAtTime(0,t);g.linearRampToValueAtTime(BGM_VOL,t+.5);
- clearInterval(B.timer);B.timer=setInterval(bgTick,60);bgTick();
+ const c=ctx();if(c&&c.state==='suspended'){try{c.resume()}catch(e){}}
+ const a=bgEl(),B=AU.bg;
+ B.stopping=false;B.on=true;B.mute=-1;
+ a.muted=isMute();
+ if(a.paused){
+  a.volume=0;
+  try{a.currentTime=0}catch(e){}
+  a.play().catch(()=>{});
+ }
+ clearInterval(B.timer);B.timer=setInterval(bgTick,50);bgTick();
 }
 function bgmStop(sec){
- const B=AU.bg,c=AU.ctx;if(!c||!B.on||B.stopping)return;
- sec=sec||1.5;B.stopping=true;
- const g=AU.bgm.gain,t=c.currentTime;g.cancelScheduledValues(t);g.setValueAtTime(g.value,t);g.linearRampToValueAtTime(0,t+sec);
- clearTimeout(B.killT);B.killT=setTimeout(()=>{clearInterval(B.timer);B.on=false;B.stopping=false},sec*1000+120);
+ const B=AU.bg;if(!B.on||B.stopping)return;
+ B.stopping=true;B.fadeSec=sec||1.5;
+ clearInterval(B.timer);B.timer=setInterval(bgTick,50);bgTick();
 }
-
+document.addEventListener('visibilitychange',()=>{
+ if(!BGM_EL||!AU.bg.on)return;
+ if(document.hidden)BGM_EL.pause();
+ else if(!AU.bg.stopping)BGM_EL.play().catch(()=>{});
+});
 const unlock=()=>{const c=ctx();if(c&&c.state==='suspended'){try{c.resume()}catch(e){}}};
 ['pointerdown','touchstart','keydown','click'].forEach(ev=>document.addEventListener(ev,unlock,{passive:true}));
 document.addEventListener('visibilitychange',()=>{const c=AU.ctx;if(!c)return;try{document.hidden?c.suspend():c.resume()}catch(e){}});
