@@ -38,7 +38,8 @@ const SH={
  '서라 대곡창':{pos:[65,32],desc:'턴당 군량 +2,000\n출진 군량 10% 감소',t:{infantry:1200,spear:800,bow:0,shield:0,cavalry:0}},
  '북방 한철 광산':{pos:[25,70],desc:'징집 비용 10% 감소\n창/방패병 방어력 +10%',t:{infantry:0,spear:1000,bow:0,shield:1200,cavalry:0}},
  '동부 용병 주둔지':{pos:[55,82],desc:'턴당 병력 +400 합류\n보병/기마병 공격력 +10%',t:{infantry:0,spear:1200,bow:0,shield:0,cavalry:1200}},
- '남월 천연 요새':{pos:[80,60],desc:'국가 방어력 +10%\n이곳 수성 시 추가 방어 보너스',t:{infantry:0,spear:0,bow:1800,shield:1700,cavalry:0}}
+ '남월 천연 요새':{pos:[80,60],desc:'국가 방어력 +10%\n이곳 수성 시 추가 방어 보너스',t:{infantry:0,spear:0,bow:1800,shield:1700,cavalry:0}},
+ '빙하 전초지':{pos:[80,19],desc:'궁병/기마병 방어력 +10%\n턴당 민심 +1',t:{infantry:0,spear:600,bow:800,shield:0,cavalry:800}}
 };
 const LS={n:'border-neutral-600 text-neutral-300',c:'border-red-600 text-red-200',d:'border-purple-500 text-purple-200',sys:'border-yellow-500 text-yellow-200'};
 const $=id=>document.getElementById(id);
@@ -59,13 +60,14 @@ const hasSh=h=>own(S.pc).includes(h);
 // 전투력: 병종 능력치 x 병력 합산 후 /100 (숫자를 작게 표시)
 function calc(c,t,def,site){
  let A=0,D=0;const o=c&&CO[c]?own(c):[];
- const iron=o.includes('북방 한철 광산'),merc=o.includes('동부 용병 주둔지'),fort=o.includes('남월 천연 요새');
+ const iron=o.includes('북방 한철 광산'),merc=o.includes('동부 용병 주둔지'),fort=o.includes('남월 천연 요새'),ice=o.includes('빙하 전초지');
  K.forEach(k=>{const n=t[k];if(n<=0)return;let a=UN[k].a,d=UN[k].d;
   if(c==='북풍국'&&k==='cavalry'){a*=1.2;d*=1.2}
   if(c==='서라국'&&k==='bow'){a*=1.2;d*=1.2}
   if(c==='남월국'&&(k==='shield'||k==='spear'))d*=1.2;
   if(c==='서라국')d*=.95;
   if(iron&&(k==='spear'||k==='shield'))d*=1.1;
+                 if(ice&&(k==='bow'||k==='cavalry'))d*=1.1;
   if(merc&&(k==='infantry'||k==='cavalry'))a*=1.1;
   A+=a*n;D+=d*n});
  if(fort)D*=1.1;
@@ -108,7 +110,7 @@ const cs=t=>{const n=tot(t)||1,l=K.filter(k=>t[k]/n>=.15).sort((a,b)=>t[b]-t[a])
 const IC2={infantry:'🗡️',spear:'🔱',bow:'🏹',shield:'🛡️',cavalry:'🐎'};
 const NM0={n:'갑',g:'가',s:'나'};
 // ── 전황 스토리: 나라별 사정(군량·민심·연승/연패·영토)과 전장 지형을 묘사에 반영
-const FLD={'중원 황금상단':'교역로가 사방에서 모이는 평원','서라 대곡창':'곡식 창고와 논밭이 이어진 평야','북방 한철 광산':'갱도와 채석장이 뒤엉킨 광산 능선','동부 용병 주둔지':'용병 막사가 들어선 구릉지','남월 천연 요새':'절벽과 좁은 협곡에 둘러싸인 천연 요새'};
+const FLD={'중원 황금상단':'교역로가 사방에서 모이는 평원','서라 대곡창':'곡식 창고와 논밭이 이어진 평야','북방 한철 광산':'갱도와 채석장이 뒤엉킨 광산 능선','동부 용병 주둔지':'용병 막사가 들어선 구릉지','남월 천연 요새':'절벽과 좁은 협곡에 둘러싸인 천연 요새','빙하 전초지':'빙벽과 눈보라가 몰아치는 얼음 고원'};
 const SEAS=['이른 봄 아침, 채 녹지 않은 서리가 깔린 땅','한여름 한낮, 뙤약볕과 먼지가 자욱한 땅','늦가을 새벽, 짙은 안개가 낀 땅','한겨울, 살을 에는 눈바람이 몰아치는 땅'];
 const sit=(n,minus)=>{const d=n===S.pc?S.pd:S.nd[n];if(!d)return null;const up=Math.max(1,Math.floor(tot(d.t)*UPK));return{fd:Math.max(0,d.food-(minus||0))/up,min:d.min,land:d.land,rc:(S.rc||{})[n]||{s:0}}};
 const rec=(n,v)=>{if(!n||!CO[n]||!S)return;S.rc=S.rc||{};const c=S.rc[n]=S.rc[n]||{w:0,l:0,s:0};if(v>0){c.w++;c.s=c.s>0?c.s+1:1}else if(v<0){c.l++;c.s=c.s<0?c.s-1:-1}};
@@ -421,7 +423,7 @@ function bvDraw(sc,b,dt){
  if(sc.tac==='assault'&&!sc.ro){const k=Math.min(1,sc.tacT*1.5),q=g.createRadialGradient(W/2,H*.6,H*.3,W/2,H*.6,H*.95);q.addColorStop(0,'rgba(200,20,20,0)');q.addColorStop(1,'rgba(200,20,20,'+.38*k+')');g.fillStyle=q;g.fillRect(0,0,W,H);g.strokeStyle='rgba(255,90,60,.5)';g.lineWidth=2;const d=pl==='A'?1:-1;for(let i=0;i<12;i++){const y=sc.y0+((i*53)%100)/100*(sc.y1-sc.y0),x=((t*500+i*137)%(W*.5)),xx=pl==='A'?x:W-x;g.beginPath();g.moveTo(xx,y);g.lineTo(xx-d*40*u,y);g.stroke()}}
  if(sc.tac==='fire'&&sc.tacT<3){g.fillStyle='rgba(255,110,30,'+.16*(1-sc.tacT/3)+')';g.fillRect(0,0,W,H)}
  if(sc.rain){g.strokeStyle='rgba(190,205,230,.4)';g.lineWidth=1;g.beginPath();for(let i=0;i<180;i++){const x=((i*97.3+t*160)%(W+80))-40,y=((i*61.7+t*900)%H);g.moveTo(x,y);g.lineTo(x-6,y+16)}g.stroke()}
- if(sc.wn||sc.key==='북풍국'){g.fillStyle='rgba(255,255,255,.85)';sc.sn.forEach(s=>{s.y+=s.v*dt;s.x+=Math.sin(t+s.w)*.01*dt*10+.02*dt;if(s.y>1){s.y=0;s.x=Math.random()}if(s.x>1)s.x=0;g.beginPath();g.arc(s.x*W,s.y*H,s.r*u,0,6.3);g.fill()})}
+ if(sc.wn||sc.key==='북풍국'||sc.key==='빙하 전초지'){g.fillStyle='rgba(255,255,255,.85)';sc.sn.forEach(s=>{s.y+=s.v*dt;s.x+=Math.sin(t+s.w)*.01*dt*10+.02*dt;if(s.y>1){s.y=0;s.x=Math.random()}if(s.x>1)s.x=0;g.beginPath();g.arc(s.x*W,s.y*H,s.r*u,0,6.3);g.fill()})}
  sc.txt.forEach(f=>{const q=f.t/f.T;g.globalAlpha=1-q*q;g.font='900 '+(f.big?34:22)*u+'px sans-serif';g.textAlign='center';g.lineWidth=4;g.strokeStyle='rgba(0,0,0,.8)';const y=f.y-q*40*u;g.strokeText(f.s,f.x,y);g.fillStyle=f.col;g.fillText(f.s,f.x,y);g.globalAlpha=1});
  const v=g.createLinearGradient(0,0,0,H);v.addColorStop(0,'rgba(0,0,0,.45)');v.addColorStop(.25,'rgba(0,0,0,0)');v.addColorStop(.7,'rgba(0,0,0,0)');v.addColorStop(1,'rgba(0,0,0,.55)');g.fillStyle=v;g.fillRect(0,0,W,H);
 }
@@ -439,7 +441,7 @@ function bvBG(sc){
  const tent=(x,y,w,col)=>{g.fillStyle=col;g.beginPath();g.moveTo(x-w,y);g.lineTo(x,y-w*.9);g.lineTo(x+w,y);g.fill();g.fillStyle='rgba(0,0,0,.55)';g.beginPath();g.moveTo(x-w*.22,y);g.lineTo(x,y-w*.45);g.lineTo(x+w*.22,y);g.fill()};
  const hut=(x,y,w,col)=>{g.fillStyle=col;g.fillRect(x-w*.45,y-w*.25,w*.1,w*.25);g.fillRect(x+w*.35,y-w*.25,w*.1,w*.25);g.fillRect(x-w*.5,y-w*.75,w,w*.5);g.beginPath();g.moveTo(x-w*.65,y-w*.75);g.lineTo(x,y-w*1.2);g.lineTo(x+w*.65,y-w*.75);g.fill()};
  switch(key){
- case '북풍국':sky('#16294a','#5d82b4','#c7dcf0');mt('#4d6b94',.05,.34,1,1);mt('#7391b8',0,.2,2,1,10);gr('#d7e6f5','#7c9cc4');pine('#0f2339',80,H*.13,hz+6,1);wall('#0c1830',W*.7,hz+12,W*.28,H*.1,3,1);break;
+ case '북풍국':case '빙하 전초지':sky('#16294a','#5d82b4','#c7dcf0');mt('#4d6b94',.05,.34,1,1);mt('#7391b8',0,.2,2,1,10);gr('#d7e6f5','#7c9cc4');pine('#0f2339',80,H*.13,hz+6,1);wall('#0c1830',W*.7,hz+12,W*.28,H*.1,3,1);break;
  case '서라국':sky('#5a2a3a','#e0803a','#ffd687');sun(W*.3,hz*.92,W*.4,'rgba(255,235,160,.95)');mt('#7a4a3a',0,.07,3,0,16);gr('#c9962f','#5a3d12');g.strokeStyle='#2a1c08';g.lineWidth=1.2;g.beginPath();for(let i=0;i<340;i++){const x=R(i)*W,y=hz+6+R(i+9)*(H-hz)*.5,h=5+(y-hz)*.06;g.moveTo(x,y);g.lineTo(x+1,y-h)}g.stroke();wall('#2b1a12',W*.66,hz+8,W*.34,H*.12,2,1);break;
  case '남월국':sky('#08201f','#27585a','#86aaa6');mt('#1b3f3f',.1,.4,4,0,12);fog(.4);mt('#143030',.05,.3,5,0,10);fog(.45);gr('#1f4338','#0a1b16');for(let j=0;j<4;j++)wall('#07161a',W*(.6+j*.035),hz-j*H*.07+6,W*(.34-j*.05),H*.05,2,0);break;
  case '중원 황금상단':sky('#3c1220','#c8452a','#f8b25e');sun(W*.5,hz,W*.5,'rgba(255,225,130,.95)');mt('#5a2420',0,.05,6,0,18);gr('#b06a3a','#4a2616');wall('#25100f',W*.72,hz+4,W*.2,H*.09,2,1);for(let i=0;i<6;i++){const x=W*(.1+i*.07),y=hz+4+i%2*H*.03;g.strokeStyle='#25100f';g.lineWidth=2;g.beginPath();g.moveTo(x,y);g.lineTo(x,y-H*.14);g.stroke();g.fillStyle=i%2?'#7f1d1d':'#a16207';g.beginPath();g.moveTo(x,y-H*.14);g.lineTo(x+W*.025,y-H*.125);g.lineTo(x,y-H*.1);g.fill()}break;
@@ -476,17 +478,8 @@ function rollDis(p){
 }
 const dsm=()=>{const d=S.ds,n=CO[S.pc].adv,c=CH[n];return `<div class="fixed inset-0 bg-black/90 flex items-center justify-center z-[55] p-3 overflow-y-auto"><div class="bg-stone-900 border-2 ${d.rb?'border-red-700':'border-amber-600'} p-5 rounded-2xl w-full max-w-lg my-auto"><h2 class="text-2xl font-bold text-center mb-1 ${d.rb?'text-red-500':'text-amber-400'}">긴급 전갈: ${d.title}</h2><div class="text-6xl text-center my-2">${d.ic}</div><p class="text-center text-stone-300 mb-3">${d.desc}</p><div class="bg-stone-950 p-3 rounded border border-stone-700 text-sm mb-3"><b class="text-amber-400">피해</b> ${d.fx}</div><div class="flex gap-2 items-start bg-stone-950 p-2 rounded text-sm mb-3"><div class="text-2xl">${c.i}</div><div><b>${n}</b> <span class="text-xs text-stone-400">책사</span><div>“${d.say}”</div></div></div><button onclick="S.ds=null;nextStep()" class="w-full py-3 bg-amber-700 hover:bg-amber-600 rounded font-black">대책을 마련한다</button></div></div>`};
 function toast(t){let d=document.getElementById('toast');if(!d){d=document.createElement('div');d.id='toast';d.className='fixed top-3 left-1/2 -translate-x-1/2 z-[90] bg-emerald-900 border border-emerald-500 text-emerald-100 px-4 py-2 rounded-lg shadow-lg text-sm';document.body.appendChild(d)}d.textContent=t;d.style.display='block';clearTimeout(window._tt);window._tt=setTimeout(()=>{d.style.display='none'},2600)}
-function warLayer(){
- const pos=k=>CAP[k]||SHP[k];
- let o=`<defs><linearGradient id="lit" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".16"/><stop offset=".5" stop-color="#fff" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".3"/></linearGradient></defs><rect width="800" height="520" fill="url(#lit)" pointer-events="none"/>`;
- for(let i=1;i<10;i++)o+=`<line x1="${i*80}" y1="0" x2="${i*80}" y2="520" stroke="#fff" stroke-opacity=".05" pointer-events="none"/>`;
- for(let j=1;j<7;j++)o+=`<line x1="0" y1="${j*74}" x2="800" y2="${j*74}" stroke="#fff" stroke-opacity=".05" pointer-events="none"/>`;
- [[120,70,26,70],[300,90,30,95],[470,80,24,115]].forEach(([y,rx,ry,du],i)=>{o+=`<ellipse cx="-120" cy="${y}" rx="${rx}" ry="${ry}" fill="#fff" opacity=".1" pointer-events="none"><animate attributeName="cx" from="-150" to="950" dur="${du}s" begin="${-i*30}s" repeatCount="indefinite"/></ellipse>`});
- for(let i=0;i<26;i++){const x=40+(i*37)%250,d=5+(i%5);o+=`<circle cx="${x}" cy="40" r="1.7" fill="#fff" opacity=".8" pointer-events="none"><animate attributeName="cy" from="30" to="230" dur="${d}s" begin="${-i*.4}s" repeatCount="indefinite"/><animate attributeName="cx" values="${x};${x+14};${x}" dur="${d}s" begin="${-i*.4}s" repeatCount="indefinite"/></circle>`}
- Object.keys(CO).forEach(c=>{if(c!==S.pc&&!S.nd[c].alive)return;const [x,y]=CAP[c],col=CO[c].hx,d=c===S.pc?S.pd:S.nd[c],n=Math.min(7,Math.ceil(tot(d.t)/6000)),f1=`M${x+20},${y-44}Q${x+32},${y-50} ${x+44},${y-44}L${x+44},${y-30}Q${x+32},${y-36} ${x+20},${y-30}Z`,f2=`M${x+20},${y-44}Q${x+32},${y-38} ${x+44},${y-44}L${x+44},${y-30}Q${x+32},${y-24} ${x+20},${y-30}Z`;
-  o+=`<g pointer-events="none"><line x1="${x+20}" y1="${y-6}" x2="${x+20}" y2="${y-44}" stroke="#d6d3d1" stroke-width="2"/><path d="${f1}" fill="${col}" stroke="#000" stroke-width=".8"><animate attributeName="d" dur="1.4s" repeatCount="indefinite" values="${f1};${f2};${f1}"/></path>`;
-  for(let i=0;i<n;i++){const a=i*1.1+x*.01;o+=`<text x="${x+Math.cos(a)*(34+i*3)-6}" y="${y+Math.sin(a)*(20+i*2)+62}" font-size="11">⛺</text>`}
-  o+='</g>'});
+function marchLayer(){
+ const pos=k=>CAP[k]||SHP[k];let o='';
  (S.mv||[]).filter(m=>m.t>=S.turn-1).forEach((m,i)=>{const p=pos(m.a),q=pos(m.b);if(!p||!q)return;const col=CO[m.a]?CO[m.a].hx:'#fff',mx=(p[0]+q[0])/2+(q[1]-p[1])*.18,my=(p[1]+q[1])/2-(q[0]-p[0])*.18,d=`M${p[0]},${p[1]}Q${mx},${my} ${q[0]},${q[1]}`;
   o+=`<path d="${d}" stroke="#000" stroke-width="6" fill="none" opacity=".35" pointer-events="none"/><path d="${d}" stroke="${col}" stroke-width="3.5" stroke-dasharray="9 7" fill="none" pointer-events="none"><animate attributeName="stroke-dashoffset" from="32" to="0" dur=".9s" repeatCount="indefinite"/></path><text font-size="18" pointer-events="none">🐎<animateMotion dur="3.2s" begin="${-i}s" repeatCount="indefinite" path="${d}"/></text>`;
   o+=`<g pointer-events="none"><circle cx="${q[0]}" cy="${q[1]}" r="26" fill="#f97316" opacity=".25"><animate attributeName="r" values="18;34;18" dur="1.6s" repeatCount="indefinite"/></circle><text x="${q[0]-10}" y="${q[1]-12}" font-size="22">🔥</text>`+[0,1,2].map(j=>`<circle cx="${q[0]+j*7-7}" cy="${q[1]-20}" r="5" fill="#57534e" opacity=".5"><animate attributeName="cy" from="${q[1]-20}" to="${q[1]-70}" dur="${2+j*.6}s" repeatCount="indefinite"/><animate attributeName="opacity" from=".55" to="0" dur="${2+j*.6}s" repeatCount="indefinite"/></circle>`).join('')+'</g>'});
@@ -499,7 +492,7 @@ function saveG(m){try{localStorage.setItem('jeonran',JSON.stringify({...S,un:nul
 function askDel(){if(confirm('저장 취소: 저장해 둔 기록을 삭제할까요?\n(지금 진행 중인 게임은 그대로 유지됩니다)'))delSave()}
 function delSave(){try{localStorage.removeItem('jeonran');localStorage.removeItem('jeonran_meta')}catch(e){}toast('🗑 저장 기록을 삭제했습니다. (진행 중인 게임은 그대로입니다)');R()}
 const saveMeta=()=>{try{return JSON.parse(localStorage.getItem('jeonran_meta'))}catch(e){return null}};
-function loadG(){try{S=JSON.parse(localStorage.getItem('jeonran'));S.cfg=false;S.trp=null;DFK=S.df||'normal';R()}catch(e){S=null;R()}}
+function loadG(){try{S=JSON.parse(localStorage.getItem('jeonran'));S.cfg=false;S.trp=null;DFK=S.df||'normal';if(!S.sh['빙하 전초지'])S.sh['빙하 전초지']={owner:null,t:{...SH['빙하 전초지'].t}};R()}catch(e){S=null;R()}}
 function snap(){try{S.un=null;S.un=JSON.stringify(S)}catch(e){}}
 function undo(){if(!S.un)return;S=JSON.parse(S.un);S.m='';R()}
 const IV={farm:['농업 개발','군량 +700/턴'],com:['상업 개발','금화 +800/턴'],wall:['성벽 강화','본성 방어력 +5%']};
@@ -787,6 +780,7 @@ p.gold+=800*S.inv.com+(hasSh('중원 황금상단')?2500:0);p.food+=700*S.inv.fa
  if(p.food>=up){p.food-=up;log('군량 소모','본국 '+fmt(tot(p.t))+'명 + 수비병 '+fmt(gar(S.pc))+'명(소모 절반) 유지에 군량 -'+fmt(up)+' (남은 군량 '+fmt(p.food)+')')}
  else{p.food=0;p.min=Math.max(0,p.min-10);log('자원 고갈','군량이 떨어져 민심이 폭락합니다! (민심 -10)','c')}
  if(p.food>=up*3&&p.min<100)p.min++;
+  if(hasSh('빙하 전초지')&&p.min<100)p.min++;
  if(p.min<=0){log('반란 발생','민심이 0이 되어 백성들이 궐기했습니다.','c');return over(0,'민심이 0이 되어 반란이 일어났습니다.')}
  rollDis(p);
  if(q.length){S.evq=q.slice(1);S.ev=q[0];S.dc=z();sfx(ALARM)}
@@ -802,11 +796,11 @@ function defend(){
  startBattle({title:'수성전 · '+evFrom+'의 침공',mode:'defend',oA:evFrom,A0:evTroops,oB:S.pc,B0:used,site:null,mA:1,mB:mor(),nA:nmA,nB:nmB,playerSide:'B',ctx:{p,evFrom,evTroops,used,cost,ac,dc}});
  R();
 }
-const CAP={'북풍국':[170,115],'서라국':[135,410],'남월국':[665,420]};
-const SHP={'중원 황금상단':[400,250],'서라 대곡창':[235,335],'북방 한철 광산':[600,110],'동부 용병 주둔지':[690,265],'남월 천연 요새':[525,425]};
-const CV={'중원 황금상단':0,'서라 대곡창':1,'북방 한철 광산':2,'동부 용병 주둔지':3,'남월 천연 요새':4};
-const IC={'중원 황금상단':'🏦','서라 대곡창':'🌾','북방 한철 광산':'⛏️','동부 용병 주둔지':'⚔️','남월 천연 요새':'🏰'};
-const TR={'중원 황금상단':'강이 흐르는 비옥한 평원. 사방으로 길이 열린 교역의 중심지입니다.','서라 대곡창':'끝없이 펼쳐진 평지의 곡창지대. 지형의 방해가 없어 대군이 움직이기 좋습니다.','북방 한철 광산':'거친 바위산과 광맥이 이어진 북방 고원. 철이 풍부합니다.','동부 용병 주둔지':'숲과 구릉 사이에 천막이 늘어선 용병의 야영지입니다.','남월 천연 요새':'깎아지른 험준한 산맥 위에 세운 천연 요새. 공략이 극히 어렵습니다.'};
+const CAP={'북풍국':[175,124],'서라국':[140,372],'남월국':[662,372]};
+const SHP={'중원 황금상단':[420,210],'서라 대곡창':[275,255],'북방 한철 광산':[455,92],'빙하 전초지':[635,96],'동부 용병 주둔지':[648,212],'남월 천연 요새':[480,382]};
+const CV={'중원 황금상단':0,'서라 대곡창':1,'북방 한철 광산':2,'동부 용병 주둔지':3,'남월 천연 요새':4,'빙하 전초지':5};
+const IC={'중원 황금상단':'🏦','서라 대곡창':'🌾','북방 한철 광산':'⛏️','동부 용병 주둔지':'⚔️','남월 천연 요새':'🏰','빙하 전초지':'❄️'};
+const TR={'중원 황금상단':'강이 흐르는 비옥한 평원. 사방으로 길이 열린 교역의 중심지입니다.','서라 대곡창':'끝없이 펼쳐진 평지의 곡창지대. 지형의 방해가 없어 대군이 움직이기 좋습니다.','북방 한철 광산':'거친 바위산과 광맥이 이어진 북방 고원. 철이 풍부합니다.','동부 용병 주둔지':'숲과 구릉 사이에 천막이 늘어선 용병의 야영지입니다.','남월 천연 요새':'깎아지른 험준한 산맥 위에 세운 천연 요새. 공략이 극히 어렵습니다.','빙하 전초지':'만년설과 빙벽에 둘러싸인 북동쪽 전초 기지. 매서운 한기 속에 궁병과 기마병이 주둔합니다.'};
 const CT={'북풍국':'눈 덮인 북방 설원과 침엽수림','서라국':'황금빛 곡식이 넘실대는 대평원','남월국':'험준한 산맥이 이어진 산악 지대'};
 
 let TMC={k:''};
@@ -821,7 +815,7 @@ function terrain(){
  const t2=al.reduce((a,c)=>a+L[c],0)||1,site=al.map(c=>({c,x:CAP[c][0]/2,y:CAP[c][1]/2,w:60000*L[c]/t2,rgb:hx(CO[c].hx),sx:0,sy:0,n:0}));
   const hg=new Float32Array(N),ow=new Int8Array(N).fill(-1),cd=new Float32Array(N),WX=new Float32Array(N),WY=new Float32Array(N),lp=[];
  for(let y=0;y<H;y++)for(let x=0;x<W;x++){const i=y*W+x,e=((x-200)/190)**2+((y-131)/121)**2+(fb(x*.05+3,y*.05)-.47)*.5;cd[i]=e;if(e>=1)continue;
-  hg[i]=Math.min(1,Math.max(0,fb(x*.022,y*.022)*.9+bump(x,y,300,55,45,.35)+bump(x,y,330,212,50,.4)+bump(x,y,85,55,40,.12)-bump(x,y,200,125,40,.1)));
+  hg[i]=Math.min(1,Math.max(0,fb(x*.022,y*.022)*.9++bump(x,y,225,38,55,.4)+bump(x,y,315,50,30,.3)+bump(x,y,80,95,40,.35)+bump(x,y,187,175,35,.38)+bump(x,y,266,154,35,.3)-bump(x,y,205,110,25,.14)));
     WX[i]=x+(fb(x*.03+9,y*.03)-.47)*50;WY[i]=y+(fb(x*.03,y*.03+7)-.47)*50;lp.push(i)}
  const asg=i=>{let b=1e18,bi=0;for(let k=0;k<site.length;k++){const s=site[k],v=(WX[i]-s.x)**2+(WY[i]-s.y)**2-s.w;if(v<b){b=v;bi=k}}return bi};
  const smp=lp.filter((_,j)=>j%3===0),tg=site.map(s=>L[s.c]/t2);
@@ -831,7 +825,7 @@ function terrain(){
  for(let y=0;y<H;y++)for(let x=0;x<W;x++){const i=y*W+x,j=i*4;
   if(ow[i]<0){const s=Math.min(1,Math.max(0,(cd[i]-1)/.22)),n=fb(x*.04,y*.2)*16;A[j]=10+(1-s)*20+n*.4;A[j+1]=42+(1-s)*52+n;A[j+2]=76+(1-s)*66+n;A[j+3]=255;B[j+3]=255;Cm[j]=Cm[j+1]=Cm[j+2]=255;Cm[j+3]=255;continue}
     const h=hg[i],sh=1+((hg[i-W-1]||h)-(hg[i+W+1]||h))*3.4,bi=BIOI(WX[i],WY[i]),t=BIO[bi][h>.72?0:h>.58?1:h>.44?2:3],sn=bi===0&&y<110?(110-y)/110*.3:0,o=site[ow[i]].rgb;
-  let c=[0,1,2].map(q=>((t[q]*(1-sn)+236*sn)*.38+o[q]*.62)*Math.min(1.35,Math.max(.6,sh)));
+  let c=[0,1,2].map(q=>((t[q]*(1-sn)+236*sn)*.65+o[q]*.35)*Math.min(1.35,Math.max(.6,sh)));
   const nb=[og(i-1),og(i+1),og(i-W),og(i+W)];
   if(nb.some(v=>v<0))c=c.map(v=>v*.55);else if(nb.some(v=>v!==ow[i])&&((x+y)&3)<3)c=o.map(v=>Math.min(255,v*.75+70))
   A[j]=c[0];A[j+1]=c[1];A[j+2]=c[2];A[j+3]=255;B[j]=B[j+1]=B[j+2]=255;B[j+3]=255;Cm[j+3]=255}
@@ -855,13 +849,13 @@ function capital(c,x,y,sel){
  +[-12,-4,4,-1].map((v,i)=>`<rect x="${v-1.5}" y="${i<3?-16:-35}" width="3" height="${i<3?6:5}" fill="#fbbf24"/>`).join('')
  +flag(0,-53,15,col,c)+flag(-40,-41,13,col,c)+flag(40,-41,13,col,c)+`</g>`}
 function castle(v,x,y,col,own,sel){
- const st=own?'#9a9084':'#7d776f',rf=own?col:'#8b8680',hi='#fff',gr=own?col:'#d6d3d1',m=(v===2||v===4)?`<polygon points="-34,15 -16,${v===4?-16:-6} -2,${v===4?-4:-2} 14,${v===4?-22:-10} 34,15" fill="${v===4?'#4b5563':'#57534e'}"/>`:'';
+ const st=own?'#9a9084':'#7d776f',rf=own?col:'#8b8680',hi='#fff',gr=own?col:'#d6d3d1',m=(v===2||v===4||v===5)?`<polygon points="-34,15 -16,${v===4?-16:-6} -2,${v===4?-4:-2} 14,${v===4?-22:-10} 34,15" fill="${v===5?'#8fa6c0':v===4?'#4b5563':'#57534e'}"/>`:'';
  const tws=v===1?`<rect x="-26" y="-8" width="11" height="22" fill="${st}"/><ellipse cx="-20.5" cy="-8" rx="6.5" ry="5" fill="${rf}"/><rect x="15" y="-8" width="11" height="22" fill="${st}"/><ellipse cx="20.5" cy="-8" rx="6.5" ry="5" fill="${rf}"/>`:tower(-22,10,v===4?28:22,rf,st,hi,10)+tower(22,10,v===4?28:22,rf,st,hi,10);
  const wall=v===3?`<rect x="-24" y="4" width="48" height="10" fill="#7c5a36"/>`+Array.from({length:9},(_,i)=>`<polygon points="${-24+i*5.4},4 ${-21.3+i*5.4},-3 ${-18.6+i*5.4},4" fill="#8b6a42"/>`).join('')+`<polygon points="-34,14 -26,2 -18,14" fill="#d6c7a1" stroke="#44403c" stroke-width=".6"/><polygon points="18,14 26,2 34,14" fill="#d6c7a1" stroke="#44403c" stroke-width=".6"/>`:`<rect x="-24" y="2" width="48" height="12" fill="${st}"/><rect x="-24" y="8" width="48" height="6" fill="#000" opacity=".18"/>`+cren(-24,24,2,st);
  const kh=v===4?30:v===0?24:20;
  return `<g transform="translate(${x},${y-2}) scale(.82)"><ellipse cx="0" cy="15" rx="34" ry="6" fill="#000" opacity=".4"/>${m}${sel?`<ellipse cx="0" cy="15" rx="37" ry="8" fill="none" stroke="#fff" stroke-width="2.6"/>`:''}${wall}${tws}<rect x="-9" y="${-kh}" width="18" height="${kh+14}" fill="${st}"/><rect x="0" y="${-kh}" width="9" height="${kh+14}" fill="#000" opacity=".2"/><polygon points="-12,${-kh} 0,${-kh-13} 12,${-kh}" fill="${rf}"/>${v===0?`<polygon points="-15,${-kh+6} 0,${-kh-3} 15,${-kh+6}" fill="${rf}" opacity=".9"/>`:''}<polygon points="0,${-kh-13} 12,${-kh} 0,${-kh}" fill="#000" opacity=".25"/><path d="M-4,14V8A4,4 0 0 1 4,8V14Z" fill="#1c1917"/><rect x="-1.5" y="${-kh+6}" width="3" height="5" fill="#fbbf24"/><line x1="0" y1="${-kh-13}" x2="0" y2="${-kh-25}" stroke="#d6d3d1" stroke-width="1.5"/><path d="M0,${-kh-25}h14l-4,5l4,5h-14z" fill="${gr}" stroke="#000" stroke-width=".5"><animate attributeName="d" dur="1.5s" repeatCount="indefinite" values="M0,${-kh-25}h14l-4,5l4,5h-14z;M0,${-kh-25}h12l-2,5l2,5h-12z;M0,${-kh-25}h14l-4,5l4,5h-14z"/></path></g>`}
 const CI={'북풍국':'❄️','서라국':'☀️','남월국':'🌿'};
-const plq=(x,y,ic,nm,sub,col)=>{const w=Math.max(86,nm.length*13+30,sub.length*6.4+16);return `<g><rect x="${x-w/2}" y="${y}" width="${w}" height="31" rx="7" fill="#0a0e16" fill-opacity=".82" stroke="${col}" stroke-opacity=".75" stroke-width="1.2"/><text x="${x}" y="${y+14}" text-anchor="middle" font-size="12.5" font-weight="bold" fill="#fff">${ic} ${nm}</text><text x="${x}" y="${y+26}" text-anchor="middle" font-size="9.5" fill="#d6cfc0">${sub}</text></g>`};
+const plq=(x,y,ic,nm,sub,col)=>{const w=Math.max(100,nm.length*14+36,sub.length*6.8+24);return `<g><rect x="${x-w/2}" y="${y}" width="${w}" height="32" rx="12" fill="#03060c" fill-opacity=".85" filter="url(#sft)"/><rect x="${x-w/2+12}" y="${y+31}" width="${w-24}" height="1.8" rx=".9" fill="${col}" fill-opacity=".9"/><text x="${x}" y="${y+14}" text-anchor="middle" font-size="12.5" font-weight="bold" fill="#fff" stroke="#000" stroke-width="2.4" paint-order="stroke">${ic} ${nm}</text><text x="${x}" y="${y+26}" text-anchor="middle" font-size="9.5" fill="#e5dcc3" stroke="#000" stroke-width="2" paint-order="stroke">${sub}</text></g>`};
 function decor(){
  let o=`<defs><filter id="cb" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="9"/></filter></defs>`;
  [[740,40,70,22,40],[760,470,80,26,55],[40,500,70,22,48],[390,6,90,14,60]].forEach(([x,y,rx,ry,du])=>{o+=`<g filter="url(#cb)" opacity=".42" pointer-events="none"><ellipse cx="${x}" cy="${y}" rx="${rx}" ry="${ry}" fill="#e8eef7"><animate attributeName="cx" values="${x-14};${x+14};${x-14}" dur="${du}s" repeatCount="indefinite"/></ellipse><ellipse cx="${x-rx*.5}" cy="${y+ry*.5}" rx="${rx*.6}" ry="${ry*.7}" fill="#e8eef7"/></g>`});
@@ -869,50 +863,39 @@ function decor(){
  o+=`<g transform="translate(150,494)" pointer-events="none"><rect width="440" height="22" rx="5" fill="#0a0e16" fill-opacity=".8" stroke="#b08d57" stroke-opacity=".7"/>`+[['북풍국','#3b82f6',20],['서라국','#f59e0b',120],['남월국','#22c55e',220],['중립','#d6d3d1',320]].map(([n,c,x])=>`<path d="M${x},4h12v8l-6,6l-6,-6z" fill="${c}" stroke="#000" stroke-width=".6"/><text x="${x+18}" y="15" font-size="11" fill="#e7e5e4">${n}</text>`).join('')+'</g>';
  return o;
 }
-const MTB=()=>[['cont','대륙'],['war','전장'],['pow','세력']].map(([k,n])=>`<button onclick="S.mt='${k}';R()" class="px-3 py-1 rounded text-sm ${(S.mt||'cont')===k?'bg-amber-700 text-white':'bg-stone-800 text-stone-400 hover:bg-stone-700'}">${n}</button>`).join('');
-const powH=()=>{const al=Object.keys(CO).filter(c=>c===S.pc||S.nd[c].alive),sum=al.reduce((a,c)=>a+(c===S.pc?S.pd:S.nd[c]).land,0)||1;return al.map(c=>{const d=c===S.pc?S.pd:S.nd[c],p=Math.round(d.land/sum*100);return `<div class="mb-1.5"><div class="flex justify-between text-xs"><b style="color:${CO[c].hx}">${c}${c===S.pc?' (나)':''}</b><span>영토 ${p}% · 병력 ${fmt(tot(d.t))} · 거점 ${own(c).length}</span></div><div class="h-2 bg-stone-800 rounded"><div class="h-2 rounded" style="width:${p}%;background:${CO[c].hx}"></div></div></div>`}).join('')};
-const warH=()=>{const L=(S.mv||[]).filter(m=>m.t>=S.turn-1);return L.length?L.map(m=>`<div class="text-xs"><b style="color:${CO[m.a]?CO[m.a].hx:'#fff'}">${m.a}</b> ▶ ${m.b} <span class="text-stone-500">(제 ${m.t}턴)</span></div>`).join(''):'<p class="text-stone-500 text-xs">최근 2턴 동안 진군 기록이 없습니다.</p>'};
-const BIO=[[[238,243,250],[150,158,172],[142,158,176],[176,194,210]],[[214,190,150],[150,112,78],[208,164,92],[226,184,102]],[[224,230,222],[112,102,88],[70,118,52],[88,138,60]]];
 const CK=Object.keys(CAP);
-const BIOI=(x,y)=>{let b=0,m=1e18;CK.forEach((k,i)=>{const v=(x-CAP[k][0]/2)**2+(y-CAP[k][1]/2)**2;if(v<m){m=v;b=i}});return b};
+const BIOI=(x,y)=>{const th=x<200?105-(200-x)*.105:105-(x-200)*.3;return y<th?0:x<215?1:2};
  function mapHTML(){
  let sd=11;const rn=()=>(sd=sd*16807%2147483647)/2147483647;
- const sc=(cx,cy,rx,ry,n,f)=>Array.from({length:n},()=>{const a=rn()*6.283,r=Math.sqrt(rn());return [cx+Math.cos(a)*r*rx,cy+Math.sin(a)*r*ry]}).sort((a,b)=>a[1]-b[1]).map(([x,y])=>f(x,y)).join('');
-
  const mt=(x,y,s,c)=>`<ellipse cx="${x+.3*s}" cy="${y+1}" rx="${1.1*s}" ry="${.25*s}" fill="#000" opacity=".25"/><polygon points="${x-s},${y} ${x-.1*s},${y-1.35*s} ${x+.15*s},${y-1.1*s} ${x+.5*s},${y-1.45*s} ${x+1.1*s},${y}" fill="${c}"/><polygon points="${x-.1*s},${y-1.35*s} ${x+.15*s},${y-1.1*s} ${x+.5*s},${y-1.45*s} ${x+1.1*s},${y} ${x+.25*s},${y}" fill="#000" opacity=".32"/><polygon points="${x-.1*s},${y-1.35*s} ${x-.38*s},${y-.9*s} ${x-.12*s},${y-.95*s} ${x+.05*s},${y-.8*s} ${x+.15*s},${y-1.1*s}" fill="#f8fafc" opacity=".95"/><polygon points="${x+.5*s},${y-1.45*s} ${x+.3*s},${y-1.05*s} ${x+.55*s},${y-1.1*s} ${x+.72*s},${y-.9*s}" fill="#f8fafc" opacity=".9"/>`;
  const tree=(x,y,s,c)=>`<circle cx="${x}" cy="${y}" r="${s}" fill="${c}"/><circle cx="${x-.3*s}" cy="${y-.3*s}" r="${.5*s}" fill="#fff" opacity=".18"/>`;
  const pine=(x,y,s,c)=>`<polygon points="${x-.55*s},${y} ${x},${y-1.7*s} ${x+.55*s},${y}" fill="${c}"/><polygon points="${x},${y-1.7*s} ${x+.55*s},${y} ${x+.1*s},${y}" fill="#000" opacity=".28"/>`;
- const el=(x,y,rx,ry,c,o=1)=>`<ellipse cx="${x}" cy="${y}" rx="${rx}" ry="${ry}" fill="${c}" opacity="${o}"/>`;
  const rv=(d,w)=>[['#1d4f7a',w+3],['#3b8fc4',w],['#8fd0f0',w/3]].map(([c,s])=>`<path d="${d}" stroke="${c}" stroke-width="${s}" fill="none" stroke-linecap="round"/>`).join('');
- const ro=(d)=>`<path d="${d}" stroke="#efe2b8" stroke-width="1.8" stroke-dasharray="6 4" fill="none" opacity=".55"/>`;
- const T=terrain(),SEA=[['북 해',400,34,0],['서 해',26,270,-90],['동 해',775,230,90],['남 해',400,508,0]].map(([t,x,y,r])=>`<text transform="translate(${x},${y}) rotate(${r})" text-anchor="middle" font-size="15" font-style="italic" letter-spacing="7" fill="#a9d3ee" opacity=".4">${t}</text>`).join('');
- let g=`<defs><mask id="lm" maskUnits="userSpaceOnUse" x="0" y="0" width="800" height="520"><image href="${T.b}" width="800" height="520"/></mask><filter id="shd"><feDropShadow dx="0" dy="1" stdDeviation="1.2" flood-opacity=".6"/></filter><mask id="sm" maskUnits="userSpaceOnUse" x="0" y="0" width="800" height="520"><image href="${T.c}" width="800" height="520"/></mask><pattern id="wv" width="30" height="14" patternUnits="userSpaceOnUse"><path d="M0,7Q7.5,0 15,7T30,7" stroke="#cfeaff" stroke-opacity=".16" fill="none" stroke-width="1"/></pattern><radialGradient id="vg" cx=".5" cy=".5" r=".78"><stop offset=".62" stop-color="#000" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".6"/></radialGradient></defs><image href="${T.a}" width="800" height="520"/><rect width="800" height="520" fill="url(#wv)" mask="url(#sm)" pointer-events="none"/><g mask="url(#lm)">`;
- g+=rv('M585,140C540,190 480,200 420,240S330,330 280,385S150,470 90,535',5)+rv('M255,45C300,120 350,190 400,250',4)+rv('M560,385C540,430 500,470 480,540',4);
- g+=[0,1,2,3,4].map(i=>[0,1,2,3].map(j=>`<rect x="${221+i*22}" y="${310+j*17}" width="20" height="15" fill="${['#9bb43a','#d6bc3e','#7fa23a','#c9a53a'][(i*3+j)%4]}" stroke="#4d5f1f" stroke-width=".6" transform="skewX(-6)"/>`).join('')).join('')+`<path d="M215,305L330,305" stroke="#5fb0e0" stroke-width="2"/>`;
- {const it=[];for(let q=0;q<460;q++){const x=rn()*800,y=rn()*520,i=((y/2)|0)*400+((x/2)|0);if(T.ow[i]<0)continue;const h=T.hg[i],r=rn();
-  it.push([y,h>.62?mt(x,y,8+(h-.5)*26,r<.5?'#8d8579':'#a39a8d'):h>.5?mt(x,y,5+r*4,'#7d6b52'):y<150?pine(x,y,5+r*2.5,r<.5?'#1f4d45':'#2c5f52'):(r<.45?tree(x,y,3.4+r*3,'#3f6b35'):'')])}
+ const ro=d=>`<path d="${d}" stroke="#f3d98b" stroke-width="1.7" stroke-dasharray="2 5" stroke-linecap="round" fill="none" opacity=".8"/>`;
+ const P=k=>k[0]==='@'?CAP[k.slice(1)]:SHP[k];
+ const cmp=(x,y,s)=>`<g transform="translate(${x},${y}) scale(${s})" pointer-events="none"><circle r="27" fill="#0b1220" fill-opacity=".85" stroke="#b08d57" stroke-width="1.6"/><circle r="22" fill="none" stroke="#b08d57" stroke-opacity=".5"/><polygon points="0,-23 5,0 0,23 -5,0" fill="#e7d9b0"/><polygon points="-23,0 0,-5 23,0 0,5" fill="#8b7a55"/><polygon points="0,-23 5,0 -5,0" fill="#c0392b"/></g>`;
+ const T=terrain(),NODES=[...Object.values(CAP),...Object.values(SHP)];
+ let g=`<defs><mask id="lm" maskUnits="userSpaceOnUse" x="0" y="0" width="800" height="520"><image href="${T.b}" width="800" height="520"/></mask><mask id="sm" maskUnits="userSpaceOnUse" x="0" y="0" width="800" height="520"><image href="${T.c}" width="800" height="520"/></mask><pattern id="wv" width="30" height="14" patternUnits="userSpaceOnUse"><path d="M0,7Q7.5,0 15,7T30,7" stroke="#cfeaff" stroke-opacity=".16" fill="none" stroke-width="1"/></pattern><radialGradient id="vg" cx=".5" cy=".5" r=".78"><stop offset=".62" stop-color="#000" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".6"/></radialGradient><linearGradient id="tb" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#050912" stop-opacity=".95"/><stop offset=".7" stop-color="#050912" stop-opacity=".6"/><stop offset="1" stop-color="#050912" stop-opacity="0"/></linearGradient><filter id="sft" x="-25%" y="-60%" width="150%" height="220%"><feGaussianBlur stdDeviation="4"/></filter></defs><image href="${T.a}" width="800" height="520"/><rect width="800" height="520" fill="url(#wv)" mask="url(#sm)" pointer-events="none"/><g mask="url(#lm)">`;
+ g+=rv('M290,130C305,160 340,170 373,181S400,195 415,212',6)+rv('M559,124C545,150 510,175 447,208',4)+rv('M421,219C395,250 350,285 298,328S230,365 197,378',6)+rv('M463,283C480,320 520,350 549,387S565,415 572,430',4);
+ {const it=[];for(let q=0;q<620;q++){const x=rn()*800,y=rn()*520,i=((y/2)|0)*400+((x/2)|0);if(T.ow[i]<0)continue;if(NODES.some(([a,b])=>Math.abs(a-x)<70&&y>b-72&&y<b+68))continue;const h=T.hg[i],r=rn();
+  it.push([y,h>.62?mt(x,y,8+(h-.5)*26,r<.5?'#8d8579':'#a39a8d'):h>.5?mt(x,y,5+r*4,'#7d6b52'):y<150?pine(x,y,5+r*2.5,r<.5?'#1f4d45':'#2c5f52'):(r<(x>430?.6:.12)?tree(x,y,3.4+r*3,'#3f6b35'):'')])}
   g+=it.sort((a,b)=>a[0]-b[0]).map(v=>v[1]).join('')}
- g+=ro('M170,115L400,250L140,410')+ro('M400,250L600,110')+ro('M400,250L690,265')+ro('M400,250L525,425L665,420')+ro('M690,265L665,420')+ro('M235,335L400,250');
- g+=`</g>${SEA}<rect width="800" height="520" fill="url(#vg)" pointer-events="none"/><g transform="translate(22,24)" pointer-events="none"><rect width="132" height="30" rx="3" fill="#0b1b2d" fill-opacity=".82" stroke="#b08d57" stroke-width="1.5"/><text x="66" y="20" text-anchor="middle" fill="#e7d9b0" font-size="14" font-weight="bold" letter-spacing="5">大陸 全圖</text></g><rect x="3" y="3" width="794" height="514" rx="6" fill="none" stroke="#b08d57" stroke-width="3"/><rect x="9" y="9" width="782" height="502" rx="3" fill="none" stroke="#b08d57" stroke-width="1" opacity=".7"/>
- <g transform="translate(52,466)"><circle r="27" fill="#0b1b2d" stroke="#b08d57" stroke-width="1.5"/><polygon points="0,-23 5,0 0,23 -5,0" fill="#e7d9b0"/><polygon points="-23,0 0,-5 23,0 0,5" fill="#8b7a55"/><polygon points="0,-23 5,0 -5,0" fill="#c0392b"/><text y="-30" text-anchor="middle" fill="#e7d9b0" font-size="11" font-weight="bold">N</text></g>
- <g transform="translate(690,492)"><rect width="80" height="4" fill="#e7d9b0"/><rect width="40" height="4" fill="#0b1b2d" stroke="#e7d9b0" stroke-width=".6"/><text x="40" y="-3" text-anchor="middle" fill="#e7d9b0" font-size="9">대륙 지도</text></g>`;
- const blob='M-90,-20C-100,-70 -40,-95 20,-85C80,-80 110,-30 95,20C85,70 30,90 -30,80C-80,70 -95,30 -90,-20Z';
- const lab=(x,y,t,c,sz=11)=>`<text x="${x}" y="${y}" text-anchor="middle" font-size="${sz}" font-weight="bold" fill="${c}" stroke="#000" stroke-width="3" paint-order="stroke">${t}</text>`;
-   if(S.mt==='war')g+='<rect width="800" height="520" fill="#050810" opacity=".5" pointer-events="none"/>';
- const sumL=Object.keys(CO).reduce((a,n)=>a+(n===S.pc?S.pd.land:S.nd[n].alive?S.nd[n].land:0),0)||1;
+ [['@북풍국','북방 한철 광산'],['북방 한철 광산','빙하 전초지'],['북방 한철 광산','중원 황금상단'],['@북풍국','중원 황금상단'],['@북풍국','서라 대곡창'],['중원 황금상단','서라 대곡창'],['서라 대곡창','@서라국'],['중원 황금상단','동부 용병 주둔지'],['빙하 전초지','동부 용병 주둔지'],['중원 황금상단','남월 천연 요새'],['동부 용병 주둔지','@남월국'],['남월 천연 요새','@남월국'],['@서라국','남월 천연 요새']].forEach(([a,b],i)=>{const p=P(a),q=P(b),s=i%2?1:-1,mx=(p[0]+q[0])/2+(q[1]-p[1])*.12*s,my=(p[1]+q[1])/2-(q[0]-p[0])*.12*s;g+=ro(`M${p[0]},${p[1]}Q${mx},${my} ${q[0]},${q[1]}`)});
+ g+=`</g><rect width="800" height="520" fill="url(#vg)" pointer-events="none"/><g pointer-events="none"><rect x="0" y="8" width="340" height="44" fill="url(#tb)"/><path d="M0,52H300" stroke="#b08d57" stroke-opacity=".7"/>${cmp(34,30,.62)}<text x="68" y="40" font-size="24" font-weight="700" letter-spacing="2" fill="#f3e9cf" stroke="#000" stroke-width="3" paint-order="stroke">대륙 지도</text></g><rect x="2" y="2" width="796" height="516" rx="6" fill="none" stroke="#b08d57" stroke-opacity=".6" stroke-width="1.5"/>${cmp(46,474,1)}<text x="46" y="441" text-anchor="middle" fill="#e7d9b0" font-size="11" font-weight="bold">N</text>`;
  Object.keys(CO).forEach(c=>{
   if(c!==S.pc&&!S.nd[c].alive)return;
-  const d=c===S.pc?S.pd:S.nd[c],[x,y]=CAP[c],[wx,wy]=T.cen[c]||[x,y];
-  g+=`<text x="${wx}" y="${wy+52}" text-anchor="middle" font-size="30" font-weight="900" font-style="italic" letter-spacing="9" fill="#fff" opacity=".3" pointer-events="none">${c}</text><g style="cursor:pointer" onclick="S.ms='@${c}';R()">${capital(c,x,y,S.ms==='@'+c)}${plq(x,y+34,CI[c],c+(c===S.pc?' (본국)':''),(S.mt==='pow'?'영토 '+Math.round(d.land/sumL*100)+'%':'영토 '+fmt(d.land))+' · 병력 '+fmt(tot(d.t)),CO[c].hx)}</g>`;
+  const d=c===S.pc?S.pd:S.nd[c],[x,y]=CAP[c];
+  g+=`<g style="cursor:pointer" onclick="S.ms='@${c}';R()">${capital(c,x,y,S.ms==='@'+c)}${plq(x,y+34,CI[c],c+(c===S.pc?' (본국)':''),'영토 '+fmt(d.land)+' · 병력 '+fmt(tot(d.t)),CO[c].hx)}</g>`;
  });
  Object.keys(SH).forEach(k=>{
   const s=S.sh[k],o=s.owner,col=o?CO[o].hx:'#d6d3d1',[x,y]=SHP[k];
-  g+=(o?`<circle cx="${x}" cy="${y}" r="42" fill="${col}" fill-opacity=".3" stroke="${col}" stroke-width="2"/>`:'')+`<g style="cursor:pointer" onclick="S.ms='${k}';R()">${castle(CV[k],x,y,col,o,S.ms===k)}${plq(x,y+34,IC[k],k,(o||'중립')+' · 수비 '+fmt(tot(s.t)),col)}</g>`;
+  g+=(o?`<circle cx="${x}" cy="${y}" r="42" fill="${col}" fill-opacity=".25" stroke="${col}" stroke-width="1.5" stroke-dasharray="4 3"/>`:'')+`<g style="cursor:pointer" onclick="S.ms='${k}';R()">${castle(CV[k],x,y,col,o,S.ms===k)}${plq(x,y+34,IC[k],k,(o||'중립')+' · 수비 '+fmt(tot(s.t)),col)}</g>`;
  });
- g+=warLayer()+decor();const ms=S.ms,isC=ms&&ms[0]==='@',nm=isC?ms.slice(1):ms;let det='<p class="text-stone-500 text-sm">지도의 거점이나 나라를 눌러 자세한 정보를 확인하세요.</p>';
+ g+=marchLayer()+decor();
+ const ms=S.ms,isC=ms&&ms[0]==='@',nm=isC?ms.slice(1):ms;let det='<p class="text-stone-500 text-sm">지도의 거점이나 나라를 눌러 자세한 정보를 확인하세요.</p>';
  if(ms&&isC){const d=nm===S.pc?S.pd:S.nd[nm];det=`<b style="color:${CO[nm].hx}">${nm} 본성</b> <span class="text-xs text-stone-400">${CT[nm]}</span><div class="text-sm mt-1">영토 ${fmt(d.land)} · 본국 병력 ${fmt(tot(d.t))}명 [${tl(d.t)}]<br>보유 거점: ${own(nm).join(', ')||'없음'}</div>${nm!==S.pc&&S.nd[nm].alive&&S.al[S.pc]!==nm?`<button onclick="S.mp=0;pick('@${nm}')" class="mt-2 px-3 py-1 bg-red-800 rounded text-sm">공격 목표로 설정</button>`:''}`}
  else if(ms){const s=S.sh[ms],o=s.owner;det=`<b style="color:${o?CO[o].hx:'#d6d3d1'}">${ms}</b> <span class="text-xs text-stone-400">(${o||'중립'})</span><div class="text-xs text-stone-400">${TR[ms]}</div><div class="text-xs whitespace-pre-line text-amber-200 mt-1">${SH[ms].desc}</div><div class="text-sm mt-1">${o?'수비병':'중립 병력'} ${fmt(tot(s.t))}명 [${tl(s.t)}]</div>${o===S.pc?`<button onclick="S.mp=0;S.gs='${ms}';tab('gar')" class="mt-2 px-3 py-1 bg-amber-800 rounded text-sm">수비병력 배치</button>`:`<button onclick="S.mp=0;pick('${ms}')" class="mt-2 px-3 py-1 bg-red-800 rounded text-sm">공격 목표로 설정</button>`}`}
- return `<div class="fixed inset-0 bg-black/85 z-40 overflow-y-auto p-3"><div class="max-w-5xl mx-auto bg-stone-900 border-2 border-emerald-700 rounded-xl p-3"><div class="flex justify-between items-center mb-2"><div class="flex items-center gap-3"><h2 class="font-bold text-emerald-400 text-lg">🗺 대륙 지도</h2><div class="flex gap-1">${MTB()}</div></div><button onclick="S.mp=0;R()" class="px-3 py-1 bg-stone-700 hover:bg-stone-600 rounded">닫기 ✕</button></div><div class="rounded-lg overflow-hidden"><svg viewBox="0 0 800 520" class="w-full rounded-lg border border-stone-700">${g}</svg></div><div class="flex flex-wrap gap-2 items-center mt-2"><span class="text-xs text-stone-400">🔥 최근 전투 · 점선 화살표 = 최근 2턴의 진군 · 큰 성채 = 각국 본성 · 작은 성 = 전략 거점 (깃발 색 = 소유국, 회색 = 중립)</span></div><div class="grid sm:grid-cols-2 gap-3 mt-2"><div class="bg-stone-950 rounded p-2 min-h-[5rem]">${S.mt==='pow'?powH():S.mt==='war'?warH():det}</div><div class="text-xs text-stone-400">${Object.keys(CO).map(c=>`<span style="color:${CO[c].hx}">●</span> ${c}: ${CT[c]}`).join('<br>')}<br>색 영역 = 나라 영토 (영토가 클수록 넓게 차지, 점선 = 국경) · 색 원 = 점령한 거점</div></div></div></div>`;
+ return `<div class="fixed inset-0 bg-black/85 z-40 overflow-y-auto p-3"><div class="max-w-5xl mx-auto bg-stone-900 border-2 border-amber-700/60 rounded-xl p-3"><div class="flex justify-end mb-2"><button onclick="S.mp=0;R()" class="px-3 py-1 bg-stone-700 hover:bg-stone-600 rounded">닫기 ✕</button></div><div class="rounded-lg overflow-hidden"><svg viewBox="0 0 800 520" class="w-full rounded-lg border border-stone-700">${g}</svg></div><div class="text-xs text-stone-400 mt-2">🔥 최근 전투 · 점선 화살표 = 최근 2턴의 진군 · 큰 성채 = 각국 본성 · 작은 성 = 전략 거점 (색 = 소유국, 회색 = 중립)</div><div class="grid sm:grid-cols-2 gap-3 mt-2"><div class="bg-stone-950 rounded p-2 min-h-[5rem]">${det}</div><div class="text-xs text-stone-400">${Object.keys(CO).map(c=>`<span style="color:${CO[c].hx}">●</span> ${c}: ${CT[c]}`).join('<br>')}<br>색 영역 = 나라 영토 (영토가 클수록 넓게 차지, 점선 = 국경) · 색 원 = 점령한 거점</div></div></div></div>`;
 }
 function garHTML(){
  const hs=own(S.pc);
