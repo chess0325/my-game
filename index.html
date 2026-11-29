@@ -1163,105 +1163,86 @@ function fm(c,dst,t,dur,fc,ratio,idx,vol){
  car.connect(g);g.connect(dst);car.start(t);mod.start(t);car.stop(t+dur+.03);mod.stop(t+dur+.03);
 }
 
-const GAP={bow:.06,spear:.14,sword:.09,shield:.16,thunk:.07,boom:.35,hoof:.45,cry:.7};
+const GAP={bow:.12,spear:.16,sword:.14,shield:.18,thunk:.12,boom:1.4,hoof:.7,cry:1.4};
 function gate(c,k,dl){
- const t=c.currentTime+(dl||0)+.006,g=(GAP[k]||.1)*(1+rnd()*.3);
- const q=(AU.q[k]=(AU.q[k]||[]).filter(x=>x>c.currentTime-1));
+ const t=c.currentTime+(dl||0)+.006,g=(GAP[k]||.12)*(1+rnd()*.3);
+ const q=(AU.q[k]=(AU.q[k]||[]).filter(x=>x>c.currentTime-2));
  for(let i=0;i<q.length;i++)if(Math.abs(q[i]-t)<g)return -1;
  q.push(t);return t;
 }
-const SND={
- // 활 발사: 시위 해방(탁!) → 시위·활채 진동(딩—우웅) → 화살이 공기를 가르며 멀어지는 소리(쉬이익)
- bow(c,t,v,p){const d=AU.sfx,f=(150+rnd()*40)*p;
-  noz(c,d,t,.03,'bandpass',2600,1100,1.8,.2*v,.0005);
-  tone(c,d,t,.07,'sine',230*p,95,.26*v,.001);
-  [1,2.01,3.02].forEach((m,i)=>tone(c,d,t+.004,.06+.22/(i+1),'triangle',f*m,f*m*.985,.08*v/(1+i*.8),.001));
-  tone(c,d,t,.16,'sine',f*.9,f*.7,.07*v,.002);
-  noz(c,d,t+.015,.55,'bandpass',4200*p,900,1.4,.09*v,.04);
-  noz(c,d,t+.03,.4,'highpass',6500,2500,.7,.025*v,.06);
- },
- // 화살 명중: 살·방패에 '퍽' 박히는 소리 + 화살대가 부르르 떠는 소리
- thunk(c,t,v,p){const d=AU.sfx,f=(480+rnd()*160)*p;
-  tone(c,d,t,.09,'sine',150*p,55,.26*v,.001);
-  noz(c,d,t,.05,'lowpass',2200,350,.8,.16*v,.0008);
-  noz(c,d,t,.015,'bandpass',3200,2400,2,.07*v,.0005);
-  tone(c,d,t+.006,.28,'triangle',f,f*.93,.05*v,.001,14);
-  tone(c,d,t+.006,.26,'triangle',f,f*.93,.04*v,.001,-14);
- },
- // 창 찌르기: 바람 소리 → 갑옷/방패 충격 → 촉 긁힘 + 자루 떨림
- spear(c,t,v,p){const d=AU.sfx,t2=t+.1;
-  noz(c,d,t,.14,'bandpass',1800*p,700,1,.09*v,.05);
-  tone(c,d,t2,.13,'sine',130*p,50,.17*v,.002);
-  noz(c,d,t2,.09,'lowpass',1500,250,.8,.13*v,.002);
-  noz(c,d,t2,.04,'highpass',3000,2500,.7,.05*v,.001);
-  tone(c,d,t2,.15,'triangle',(260+rnd()*80)*p,200*p,.03*v,.002);
- },
- // 칼 부딪힘: 접촉 transient + 철판 몸통음 + 비정수배 금속 잔향
- sword(c,t,v,p){const d=AU.sfx,f=(1700+rnd()*1500)*p;
-  const clash=(tt,s)=>{
-   noz(c,d,tt,.03,'highpass',3500,2500,.7,.16*v*s,.0008);
-   noz(c,d,tt,.07,'bandpass',900*p,500,1.4,.1*v*s,.001);
-   tone(c,d,tt,.08,'sine',170,70,.08*v*s,.002);
-   [1,2.32,3.87,5.41,7.1].forEach((m,i)=>{const fr=f*m*(1+(rnd()-.5)*.05);if(fr<11000)tone(c,d,tt,.06+.22/(i+1)*(.6+rnd()*.8),'sine',fr,fr*.998,.045*v*s/(1+i*.5),.0008)});
-  };
-  clash(t,1);if(rnd()<.55)clash(t+.06+rnd()*.07,.6);
- },
- // 방패 충격: 목재가 울리는 둔탁한 소리
- shield(c,t,v,p){const d=AU.sfx;
-  tone(c,d,t,.22,'sine',120*p,45,.28*v,.002);
-  noz(c,d,t,.12,'lowpass',1100,200,.8,.2*v,.002);
-  noz(c,d,t,.07,'bandpass',(550+rnd()*200)*p,350,3,.12*v,.001);
-  noz(c,d,t,.025,'highpass',3500,3000,.7,.05*v,.001);
- },
- // 양군 격돌: 저음 진동 + 대군이 부딪히는 웅성임
- boom(c,t,v){const d=AU.sfx;
-  tone(c,d,t,.45,'sine',80,32,.3*v,.004);
-  noz(c,d,t,.8,'lowpass',900,120,.7,.2*v,.02);
-  noz(c,d,t+.02,.5,'bandpass',1800,600,.6,.06*v,.03);
- }
-};
-// 군중 함성: 서로 다른 음높이·시작 시점의 목소리 16명 + 숨소리 노이즈
-function cry(c,t,v,dur){
- const out=c.createGain(),f1=c.createBiquadFilter(),f2=c.createBiquadFilter(),f3=c.createBiquadFilter(),lp=c.createBiquadFilter();
- lp.type='lowpass';lp.frequency.value=3800;lp.Q.value=.5;
- out.gain.setValueAtTime(.0001,t);out.gain.exponentialRampToValueAtTime(.22*v,t+.3);out.gain.setValueAtTime(.22*v,t+dur*.45);out.gain.exponentialRampToValueAtTime(.0001,t+dur);
- f1.type=f2.type=f3.type='bandpass';f1.Q.value=1.8;f2.Q.value=2.4;f3.Q.value=3;
- f1.frequency.setValueAtTime(600,t);f1.frequency.linearRampToValueAtTime(780,t+dur*.35);f1.frequency.linearRampToValueAtTime(560,t+dur);
- f2.frequency.setValueAtTime(1000,t);f2.frequency.linearRampToValueAtTime(1200,t+dur*.35);f2.frequency.linearRampToValueAtTime(950,t+dur);
- f3.frequency.value=2500;
- [f1,f2,f3].forEach(f=>f.connect(lp));lp.connect(out);out.connect(AU.sfx);
- for(let i=0;i<16;i++){
-  const o=c.createOscillator(),g=c.createGain(),lf=c.createOscillator(),lg=c.createGain(),b0=80+rnd()*130,ts=t+rnd()*.3,td=dur-(ts-t);
-  o.type='sawtooth';
-  o.frequency.setValueAtTime(b0*.88,ts);o.frequency.linearRampToValueAtTime(b0*(1.2+rnd()*.25),ts+td*.3);o.frequency.linearRampToValueAtTime(b0*(.8+rnd()*.12),ts+td);
-  lf.frequency.value=3+rnd()*5;lg.gain.value=b0*(.02+rnd()*.03);lf.connect(lg);lg.connect(o.frequency);lf.start(ts);lf.stop(ts+td+.05);
-  g.gain.setValueAtTime(.0001,ts);g.gain.linearRampToValueAtTime(.18+rnd()*.14,ts+.12);g.gain.linearRampToValueAtTime(.0001,ts+td);
-  o.connect(g);g.connect(f1);g.connect(f2);g.connect(f3);o.start(ts);o.stop(ts+td+.05);
- }
- const s=c.createBufferSource(),nf=c.createBiquadFilter(),ng=c.createGain();
- s.buffer=nbuf(c);s.loop=true;nf.type='bandpass';nf.frequency.value=1100;nf.Q.value=.6;ng.gain.value=.7;
- s.connect(nf);nf.connect(ng);ng.connect(out);s.start(t,rnd()*1.5);s.stop(t+dur+.05);
+const SFX_FILES={clash:'clash.mp3',shield:'shield.mp3',bow:'bow.mp3',sword:'sword.mp3',spear:'spear.mp3',cry:'cry.mp3',hoof:'hoof.mp3'};
+const SFX_BUF={};let SFX_INIT=false;
+function loadSfx(c){
+ if(SFX_INIT||!c)return;SFX_INIT=true;
+ Object.keys(SFX_FILES).forEach(k=>{
+  fetch(encodeURI(SFX_FILES[k]))
+   .then(r=>r.ok?r.arrayBuffer():null)
+   .then(ab=>ab?c.decodeAudioData(ab):null)
+   .then(buf=>{if(buf)SFX_BUF[k]=buf})
+   .catch(()=>{});
+ });
 }
-// 말발굽: 3박 구보 리듬(따각-따각-따각 … 쉼), 흙 충격음 + 딱 하는 접지음 + 가끔 마구 짤랑임
-function hoof(c,t,v,n){
- const d=AU.sfx,OF=[0,.07,.15];
+['pointerdown','touchstart','keydown','click'].forEach(ev=>document.addEventListener(ev,()=>{const c=ctx();if(c)loadSfx(c)},{once:true,passive:true}));
+function playBuf(c,buf,t,vol,rate,off,dur){
+ if(!buf)return;
+ const src=c.createBufferSource(),g=c.createGain();
+ src.buffer=buf;src.playbackRate.value=rate||1;
+ const len=dur?Math.min(dur,Math.max(.05,(buf.duration-(off||0))/(rate||1))):(buf.duration-(off||0))/(rate||1);
+ const fd=Math.min(.08,len*.35);
+ g.gain.setValueAtTime(.0001,t);
+ g.gain.linearRampToValueAtTime(Math.max(.001,vol),t+.006);
+ g.gain.setValueAtTime(Math.max(.001,vol),t+Math.max(.01,len-fd));
+ g.gain.exponentialRampToValueAtTime(.0001,t+len);
+ src.connect(g);
+ if(c.createStereoPanner){
+  const pn=c.createStereoPanner();pn.pan.value=(rnd()-.5)*.6;g.connect(pn);pn.connect(AU.sfx);
+ }else g.connect(AU.sfx);
+ src.start(t,off||0,dur?dur*(rate||1)+.05:undefined);
+}
+function warThump(c,t,v){
+ tone(c,AU.sfx,t,.42,'sine',85,34,.28*v,.004);
+ noz(c,AU.sfx,t,.25,'lowpass',420,90,.8,.14*v,.005);
+}
+function hoofSoft(c,t,v,n){
+ const d=AU.sfx,OF=[0,.08,.16];
  for(let i=0;i<n;i++){
   const tt=t+Math.floor(i/3)*.42+OF[i%3]+rnd()*.01;
-  tone(c,d,tt,.1,'sine',95+rnd()*35,50,.09*v,.002);
-  noz(c,d,tt,.07,'lowpass',700,150,.8,.08*v,.002);
-  noz(c,d,tt,.02,'bandpass',1500+rnd()*500,1200,3,.03*v,.001);
-  if(rnd()<.25)noz(c,d,tt,.06,'highpass',5000,4200,.7,.02*v,.002);
+  tone(c,d,tt,.08,'sine',90+rnd()*25,48,.05*v,.003);
+  noz(c,d,tt,.06,'lowpass',520,130,.8,.04*v,.003);
  }
 }
 function snd(k,v,dl){
  if(isMute())return;
  const c=ctx();if(!c)return;
+ loadSfx(c);
  try{
   const t=gate(c,k,dl);if(t<0)return;
-  const p=1+(rnd()-.5)*.2;v=(v==null?1:v)*(.8+rnd()*.35);
-  if(k==='cry')cry(c,t,v,1.4+rnd()*.8);
-  else if(k==='hoof')hoof(c,t,v,5+(rnd()*3|0));
-  else SND[k](c,t,v,p);
+  v=(v==null?1:v)*(.85+rnd()*.3);
+  if(k==='bow'){
+   playBuf(c,SFX_BUF.bow,t,.52*v,.92+rnd()*.18);
+   if(SFX_BUF.spear){
+    const b=SFX_BUF.spear,mx=Math.max(0,b.duration-.45);
+    playBuf(c,b,t+.07,.24*v,1.25+rnd()*.2,mx>0?rnd()*mx:0,.32);
+   }
+  }else if(k==='thunk'){
+   playBuf(c,SFX_BUF.shield,t,.34*v,1.25+rnd()*.22,0,.24);
+  }else if(k==='shield'){
+   playBuf(c,SFX_BUF.shield,t,.62*v,.86+rnd()*.2);
+  }else if(k==='sword'){
+   playBuf(c,SFX_BUF.sword,t,.48*v,.88+rnd()*.24);
+  }else if(k==='spear'){
+   const b=SFX_BUF.spear;
+   if(b){const mx=Math.max(0,b.duration-.55);playBuf(c,b,t,.5*v,.9+rnd()*.22,mx>0?rnd()*mx:0,.42)}
+  }else if(k==='boom'){
+   if(typeof BV!=='undefined'&&BV.sc&&!BV.sc.an){warThump(c,t,v);return}
+   if(SFX_BUF.clash)playBuf(c,SFX_BUF.clash,t,.5*v,.94+rnd()*.14,0,2.2);
+   warThump(c,t,.8*v);
+  }else if(k==='hoof'){
+   if(SFX_BUF.hoof)playBuf(c,SFX_BUF.hoof,t,.45*v,.92+rnd()*.16,0,1.4);
+   else hoofSoft(c,t,.6*v,4+(rnd()*3|0));
+  }else if(k==='cry'){
+   if(SFX_BUF.cry)playBuf(c,SFX_BUF.cry,t,.55*v,.94+rnd()*.12);
+  }
  }catch(e){}
 }
 
