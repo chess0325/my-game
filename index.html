@@ -1119,7 +1119,7 @@ function ctx(){
  try{
   const C=window.AudioContext||window.webkitAudioContext;if(!C)return null;
   const c=new C(),cp=c.createDynamicsCompressor(),m=c.createGain(),s=c.createGain(),b=c.createGain();
-  cp.threshold.value=-16;cp.knee.value=18;cp.ratio.value=9;cp.attack.value=.004;cp.release.value=.22;
+  cp.threshold.value=-6;cp.knee.value=12;cp.ratio.value=4;cp.attack.value=.004;cp.release.value=.22;
   m.gain.value=1;s.gain.value=SFX_VOL;b.gain.value=0;
   s.connect(m);b.connect(m);m.connect(cp);cp.connect(c.destination);
   AU.ctx=c;AU.master=m;AU.sfx=s;AU.bgm=b;return c;
@@ -1163,7 +1163,7 @@ function fm(c,dst,t,dur,fc,ratio,idx,vol){
  car.connect(g);g.connect(dst);car.start(t);mod.start(t);car.stop(t+dur+.03);mod.stop(t+dur+.03);
 }
 
-const GAP={bow:.12,spear:.16,sword:.14,shield:.18,thunk:.12,boom:1.4,hoof:.7,cry:1.4};
+const GAP={bow:.16,spear:.16,sword:.32,shield:.16,thunk:.18,boom:1.2,hoof:.7,cry:1.4};
 function gate(c,k,dl){
  const t=c.currentTime+(dl||0)+.006,g=(GAP[k]||.12)*(1+rnd()*.3);
  const q=(AU.q[k]=(AU.q[k]||[]).filter(x=>x>c.currentTime-2));
@@ -1218,25 +1218,26 @@ function snd(k,v,dl){
  try{
   const t=gate(c,k,dl);if(t<0)return;
   v=(v==null?1:v)*(.85+rnd()*.3);
+  const bBow=SFX_BUF.bow,bSp=SFX_BUF.spear;
+  const arrowBuf=(bBow&&bBow.duration>2)?bBow:(bSp&&bSp.duration>2)?bSp:bBow;
+  const spearBuf=(bSp&&bSp.duration<=2)?bSp:(bBow&&bBow.duration<=2)?bBow:bSp;
   if(k==='bow'){
-   playBuf(c,SFX_BUF.bow,t,.52*v,.92+rnd()*.18);
-   if(SFX_BUF.spear){
-    const b=SFX_BUF.spear,mx=Math.max(0,b.duration-.45);
-    playBuf(c,b,t+.07,.24*v,1.25+rnd()*.2,mx>0?rnd()*mx:0,.32);
+   if(arrowBuf){
+    const mx=Math.max(0,arrowBuf.duration-.9);
+    playBuf(c,arrowBuf,t,1.0*v,.95+rnd()*.16,mx>0?rnd()*mx:0,.8);
    }
   }else if(k==='thunk'){
-   playBuf(c,SFX_BUF.shield,t,.34*v,1.25+rnd()*.22,0,.24);
+   playBuf(c,SFX_BUF.shield,t,.55*v,1.28+rnd()*.2,0,.28);
   }else if(k==='shield'){
-   playBuf(c,SFX_BUF.shield,t,.62*v,.86+rnd()*.2);
+   playBuf(c,SFX_BUF.shield,t,1.2*v,.88+rnd()*.18);
   }else if(k==='sword'){
-   playBuf(c,SFX_BUF.sword,t,.48*v,.88+rnd()*.24);
+   playBuf(c,SFX_BUF.sword,t,.15*v,.9+rnd()*.2);
   }else if(k==='spear'){
-   const b=SFX_BUF.spear;
-   if(b){const mx=Math.max(0,b.duration-.55);playBuf(c,b,t,.5*v,.9+rnd()*.22,mx>0?rnd()*mx:0,.42)}
+   if(spearBuf)playBuf(c,spearBuf,t,1.15*v,.92+rnd()*.18);
   }else if(k==='boom'){
    if(typeof BV!=='undefined'&&BV.sc&&!BV.sc.an){warThump(c,t,v);return}
-   if(SFX_BUF.clash)playBuf(c,SFX_BUF.clash,t,.5*v,.94+rnd()*.14,0,2.2);
-   warThump(c,t,.8*v);
+   if(SFX_BUF.clash)playBuf(c,SFX_BUF.clash,t,.85*v,.94+rnd()*.14,0,2.4);
+   warThump(c,t,.65*v);
   }else if(k==='hoof'){
    if(SFX_BUF.hoof)playBuf(c,SFX_BUF.hoof,t,.45*v,.92+rnd()*.16,0,1.4);
    else hoofSoft(c,t,.6*v,4+(rnd()*3|0));
@@ -1317,7 +1318,7 @@ function bgStep(c,st,t){
  if((bar===0||bar===4)&&s===0)crash(c,D,t);
 }
 const BGM_FILE='Autobots Reunite (mp3cut.net).mp3';
-const BGM_MAX=0.8;
+const BGM_MAX=0.65;
 let BGM_EL=null;
 
 function bgEl(){
