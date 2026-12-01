@@ -1003,7 +1003,7 @@ const GD_PAGES=[
 ['⚔ 전투 화면',()=>GH('전투 화면 구성')+GL(['<b>상단 HUD</b> : 양 군의 국가명·남은 병력·병력 막대, 가운데에 현재 합(제 N / 4합)','<b>중앙 전장</b> : 병종별 병사가 병력 비율대로 표시되며, 합마다 피해량만큼 병사가 쓰러집니다.','<b>오른쪽 로그</b> : 개전 정보, 합별 우세·사건·피해, 전술 개입, 최종 결과가 한 줄씩 쌓입니다.','<b>[스킵 »]</b> : 연출을 빠르게 넘깁니다.','<b>🔊 / 🔇 버튼</b> (왼쪽 아래) : 전투 중 효과음·BGM 켜기·끄기','<b>[전황 확인]</b> : 전투가 끝난 뒤 결과를 확정하고 게임 화면으로 돌아갑니다.'])
  +GH('🎯 전술 개입 (제2합 종료 후)')+GL(BT_ORDERS.map(o=>`<b>${o.name}</b> — ${o.desc}`))
  
-];
+]];
 let GP=0;
 function openGuide(p){GP=p||0;renderGuide()}
 function closeGuide(){const el=document.getElementById('gd');if(el)el.remove();try{localStorage.setItem('jeonran_guide_seen','1')}catch(x){}}
