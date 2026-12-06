@@ -238,31 +238,31 @@ function commitBattle(bt){
   const foe=lossOf(before,nt);S.st.bw+=R2.win?1:0;S.st.bl+=(R2.win||st.draw)?0:1;S.st.kl+=tot(foe);S.st.ls+=tot(mine);mvp(S.pc,T);
   if(R2.win){
    if(isN){
-    const e=S.nd[T],g=Math.min(R2.msg==='압승'?30000:20000,e.land);p.land+=g;e.land-=g;S.ten[T]+=50;ex='\n- 적 영토 '+fmt(g)+'km² 탈취 (적 남은 영토 '+fmt(e.land)+')';
+    const e=S.nd[T],g=Math.min(R2.msg==='압승'?35000:25000,e.land);p.land+=g;e.land-=g;S.ten[T]+=50;ex='\n- 적 영토 '+fmt(g)+'km² 탈취 (적 남은 영토 '+fmt(e.land)+')';
     if(e.land<=0){conquer(T,p);ex+='\n- 🚩 '+T+' 영토 소멸, 멸망!'}
    }else{
     const prev=sh.owner;sh.owner=S.pc;sh.t=z();if(S.tg===T)S.tg='';
-    if(prev){const g=Math.min(R2.msg==='압승'?15000:10000,S.nd[prev].land);p.land+=g;S.nd[prev].land-=g;S.ten[prev]+=60;ex='\n- 적 영토 '+fmt(g)+'km² 탈취';if(S.nd[prev].land<=0){conquer(prev,p);ex+='\n- 🚩 '+prev+' 영토 소멸, 멸망!'}}
+    if(prev){const g=Math.min(R2.msg==='압승'?18000:12000,S.nd[prev].land);p.land+=g;S.nd[prev].land-=g;S.ten[prev]+=60;ex='\n- 적 영토 '+fmt(g)+'km² 탈취';if(S.nd[prev].land<=0){conquer(prev,p);ex+='\n- 🚩 '+prev+' 영토 소멸, 멸망!'}}
     ex+='\n- 🚩 거점 점령 성공!';
    }
-  }else if(ow)S.ten[ow]+=30;
+  }else if(ow){S.ten[ow]+=30;if(!st.draw){const g=Math.min(isN?(st.retreat?5000:10000):(st.retreat?3000:6000),p.land);p.land-=g;S.nd[ow].land+=g;ex='\n- '+ow+'의 역공으로 영토 '+fmt(g)+'km² 피탈 (남은 영토 '+fmt(p.land)+')'}}
   log('정벌 출진 → '+(isN?T+' 본성':T+(ow?' (소유 '+ow+')':' (중립)')),'결과: ['+R2.msg+'] 아군 공격력 '+fmt(pc)+' vs 적 방어력 '+fmt(nc)+' · '+st.rd.length+'합 접전 ('+st.end+')\n- 교전: '+st.notes+'\n- 출진 병력: '+tl(sent)+' (군량 -'+fmt(cost)+')\n- 아군 전사: '+fmt(tot(mine))+'명 ['+tl(mine)+']\n- 적군 전사: '+fmt(tot(foe))+'명 ['+tl(foe)+'] (전투 전 '+fmt(tot(before))+'명)'+ex,'c');
   S.pd=p;bt.msg=R2.msg;bt.pw=R2.win;bt.sum=sumOf(mine,foe,ex);
   bt.afterConfirm=()=>{
-   if(R2.win&&!isN&&sh.owner===S.pc){S.hold=true;S.gs=T;S.tab='gar';log('수비병 배치 필요','['+T+']은(는) 비어 있습니다. 수비병력을 배치하고 [배치 완료]를 누르세요.','sys');R()}
+   if(S.pd.land<=0)return over(0,'영토를 모두 잃어 나라가 멸망했습니다.');if(R2.win&&!isN&&sh.owner===S.pc){S.hold=true;S.gs=T;S.tab='gar';log('수비병 배치 필요','['+T+']은(는) 비어 있습니다. 수비병력을 배치하고 [배치 완료]를 누르세요.','sys');R()}
    else endTurn(S.pd);
   };
  }else if(bt.mode==='raid'){
   const {n,hh,send,gb,b0,a,d}=c,e=S.nd[n],s=S.sh[hh],R2={win:st.win,msg:st.msgA},l1=lossOf(send,st.A),l2=lossOf(b0,st.B);let ex='';
   K.forEach(k=>{e.t[k]=Math.max(0,e.t[k]-l1[k]);s.t[k]=st.B[k]});
-  if(R2.win){s.owner=n;const gv=part(e.t,.25);K.forEach(k=>e.t[k]-=gv[k]);s.t=gv;const g=Math.min(8000,S.pd.land);S.pd.land-=g;e.land+=g;ex='\n- 🚩 ['+hh+']을(를) 빼앗겼습니다! 영토 '+fmt(g)+'km² 상실'}
+  if(R2.win){s.owner=n;const gv=part(e.t,.25);K.forEach(k=>e.t[k]-=gv[k]);s.t=gv;const g=Math.min(10000,S.pd.land);S.pd.land-=g;e.land+=g;ex='\n- 🚩 ['+hh+']을(를) 빼앗겼습니다! 영토 '+fmt(g)+'km² 상실'}
   mvp(n,hh);log('거점 침공: '+hh,n+'이(가) ['+hh+']을(를) 공격했습니다. 결과: '+(R2.win?'아국 패배':'수성 성공')+' (적 공격력 '+fmt(a)+' vs 내 수비 '+fmt(d)+')\n- 수비병: '+gb+'\n- 아군 수비병 전사: '+fmt(tot(l2))+'명 ['+tl(l2)+']\n- 적군 전사: '+fmt(tot(l1))+'명 ['+tl(l1)+']'+ex,'c',n);
  bt.msg=R2.win?'거점 함락':'수성 성공';bt.pw=!R2.win;bt.sum=sumOf(l2,l1,ex);
   bt.afterConfirm=()=>nextStep();
  }else if(bt.mode==='defend'){
   const {p,evFrom,evTroops,used,cost,ac,dc}=c,R2={win:!st.win&&!st.draw,msg:st.msgD},mine=lossOf(used,st.B),foe=lossOf(evTroops,st.A),en=S.nd[evFrom];
   K.forEach(k=>{p.t[k]=Math.max(0,p.t[k]-mine[k]);en.t[k]=Math.max(0,en.t[k]-foe[k])});
-  const fail=R2.msg==='방어 실패',g=fail?Math.min(10000,p.land):0;if(!st.draw)S.st[fail?'bl':'bw']++;S.st.kl+=tot(foe);S.st.ls+=tot(mine);p.land-=g;en.land+=g;
+  const fail=R2.msg==='방어 실패',g=fail?Math.min(15000,p.land):0;if(!st.draw)S.st[fail?'bl':'bw']++;S.st.kl+=tot(foe);S.st.ls+=tot(mine);p.land-=g;en.land+=g;
   log('수성전: '+evFrom+'의 침공','결과: [수성 '+R2.msg+'] 내 방어력 '+fmt(dc)+' vs 적 공격력 '+fmt(ac)+' · '+st.rd.length+'합 접전 ('+st.end+')\n- 교전: '+st.notes+'\n- 방어 투입: '+tl(used)+' (군량 -'+fmt(cost)+')\n- 아군 전사: '+fmt(tot(mine))+'명 ['+tl(mine)+']\n- 적군 전사: '+fmt(tot(foe))+'명 ['+tl(foe)+'] (침공군 '+fmt(tot(evTroops))+'명)'+(fail?'\n- 영토 '+fmt(g)+'km² 피탈':''),'c');
   S.ten[evFrom]=Math.max(0,S.ten[evFrom]-30);S.pd=p;
   bt.msg=R2.msg;bt.pw=R2.win;bt.sum=sumOf(mine,foe,fail?'\n영토 '+fmt(g)+'km² 피탈':'');
@@ -737,7 +737,7 @@ function npcTurn(n,q,coalRole,raidedSet){
   S.cd[n+'c']=S.turn+4;const s=S.sh[ns],gc=tot(s.t),b={...e.t};s.owner=n;K.forEach(k=>e.t[k]=Math.floor(e.t[k]*.8));const lo=lossOf(b,e.t),gv=part(e.t,.25);K.forEach(k=>e.t[k]-=gv[k]);s.t=gv;
   mvp(n,ns);log('중립 거점 점령','['+ns+'] 점령! 중립군 '+fmt(gc)+'명을 격파했습니다.\n- 병력 손실: '+fmt(tot(lo))+'명 ['+tl(lo)+']\n- 수비병 배치: '+fmt(tot(gv))+'명, 본국 남은 병력 '+fmt(tot(e.t))+'명','sys',n);
  }else if(a==='oth'){
-  const o=oe,b1={...e.t},b2={...o.t},sm2=simP(n,e.t,on,o.t,null,1,1,{n,g:CO[n].gen,s:CO[n].adv},{n:on,g:CO[on].gen,s:CO[on].adv}),win=sm2.win,g=win?Math.max(0,Math.min(8000,o.land-1000)):0;e.land+=g;o.land-=g;
+  const o=oe,b1={...e.t},b2={...o.t},sm2=simP(n,e.t,on,o.t,null,1,1,{n,g:CO[n].gen,s:CO[n].adv},{n:on,g:CO[on].gen,s:CO[on].adv}),win=sm2.win,g=win?Math.max(0,Math.min(12000,o.land-1000)):0;e.land+=g;o.land-=g;
   K.forEach(k=>{e.t[k]=sm2.A[k];o.t[k]=sm2.B[k]});mvp(n,on);const l1=lossOf(b1,e.t),l2=lossOf(b2,o.t);
   log('타국 침공 → '+on,n+'이(가) '+on+'을(를) 공격했습니다. 결과: '+(win?'승리':'공격 실패')+'\n- '+n+' 전사 '+fmt(tot(l1))+'명 ['+tl(l1)+']\n- '+on+' 전사 '+fmt(tot(l2))+'명 ['+tl(l2)+']'+(win?'\n- 영토 '+fmt(g)+'km² 탈취':''),'c',n);
  }else if(a==='con'){
