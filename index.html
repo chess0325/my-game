@@ -1708,7 +1708,7 @@ window.bgmStart=bgmStart;window.bgmStop=bgmStop;
 })();
 </script>
  <script>
-// ═══ 패치 4 : 일러스트 전략 지도 메인 화면 · 병력 직접입력/±500/전원출격 · 거점/영토 점령색 ═══
+// ═══ 패치 4 : 비겹침 반응형 지도 · 국가별 지형/건물 점령 렌더링 · 부드러운 곡선 국경 · 무깜빡임 UI ═══
 (function(){
 if(typeof mapHTML!=='function'||typeof CO==='undefined')return;
 
@@ -1716,15 +1716,15 @@ const stEl=document.createElement('style');
 stEl.textContent='input.trp-in::-webkit-outer-spin-button,input.trp-in::-webkit-inner-spin-button{-webkit-appearance:none;margin:0}input.trp-in{-moz-appearance:textfield}';
 document.head.appendChild(stEl);
 
-const W=1200,H=675,GW=240,GH=135,GN=GW*GH;
+const W=1200,H=675,GW=300,GH=169,GN=GW*GH,SX=W/GW,SY=H/GH;
 const CN=['북풍국','서라국','남월국'];
 const CI_MAP={'북풍국':0,'서라국':1,'남월국':2};
 const SEAS_NM=['춘계 (봄)','하계 (여름)','추계 (가을)','동계 (겨울)'];
 
 const PAL={
- '북풍국':{hx:'#3b82f6',bd:'#93c5fd',hue:'#2563eb',mul:'#7eb8ff',ring:'#38bdf8',hi:'#dbeafe'},
- '서라국':{hx:'#f59e0b',bd:'#fde68a',hue:'#f59e0b',mul:'#ffd466',ring:'#fbbf24',hi:'#fef9c3'},
- '남월국':{hx:'#22c55e',bd:'#86efac',hue:'#16a34a',mul:'#5be37d',ring:'#22c55e',hi:'#dcfce7'}
+ '북풍국':{hx:'#3b82f6',bd:'#93c5fd',hue:'#2563eb',mul:'#8cc4ff',ring:'#38bdf8',hi:'#e0f2fe'},
+ '서라국':{hx:'#f59e0b',bd:'#fde68a',hue:'#f59e0b',mul:'#ffd86b',ring:'#fbbf24',hi:'#fef9c3'},
+ '남월국':{hx:'#22c55e',bd:'#86efac',hue:'#16a34a',mul:'#66e888',ring:'#22c55e',hi:'#dcfce7'}
 };
 
 const MCAP={
@@ -1733,20 +1733,21 @@ const MCAP={
  '남월국':{cx:990,cy:448,rx:76,ry:37,bx:990,by:415,brx:68,bry:56}
 };
 const MSHP={
- '북방 한철 광산':{cx:601,cy:124,rx:62,ry:26,bx:601,by:104,brx:56,bry:36},
- '빙하 전초지':{cx:1035,cy:82,rx:44,ry:20,bx:1035,by:58,brx:36,bry:40},
- '서라 대곡창':{cx:430,cy:296,rx:72,ry:33,bx:430,by:276,brx:64,bry:42},
- '중원 황금상단':{cx:628,cy:304,rx:70,ry:34,bx:628,by:284,brx:62,bry:42},
- '동부 용병 주둔지':{cx:892,cy:286,rx:58,ry:27,bx:892,by:268,brx:52,bry:34},
- '남월 천연 요새':{cx:750,cy:540,rx:64,ry:30,bx:750,by:514,brx:56,bry:46}
+ '북방 한철 광산':{cx:601,cy:124,rx:62,ry:26,bx:601,by:104,brx:54,bry:34},
+ '빙하 전초지':{cx:1035,cy:82,rx:44,ry:20,bx:1035,by:58,brx:34,bry:36},
+ '서라 대곡창':{cx:430,cy:296,rx:72,ry:33,bx:430,by:276,brx:60,bry:40},
+ '중원 황금상단':{cx:628,cy:304,rx:70,ry:34,bx:628,by:284,brx:58,bry:40},
+ '동부 용병 주둔지':{cx:892,cy:286,rx:58,ry:27,bx:892,by:268,brx:48,bry:32},
+ '남월 천연 요새':{cx:750,cy:540,rx:64,ry:30,bx:750,by:514,brx:52,bry:42}
 };
+// 영토 내 주요 마을·요새 좌표 [x, y, 크기배율, 원형광장여부]
 const BLDGS=[
- [386,160,34,26,1],[500,178,28,30,1],[878,138,44,32,1],[768,152,24,20,0],[818,178,28,24,0],
- [452,198,26,22,0],[336,136,24,18,0],[454,142,22,18,0],[836,92,24,18,0],[955,114,24,18,0],
- [726,204,24,22,0],[532,130,22,22,0],[514,230,22,18,0],
- [190,510,48,30,1],[304,502,58,36,1],[352,360,30,24,0],[392,412,30,24,0],
- [484,370,30,24,0],[532,470,36,26,0],[326,284,26,20,0],[290,322,26,22,0],
- [1062,194,26,28,1],[814,460,30,26,0],[874,416,28,22,0],[962,368,26,20,0],[1044,582,26,26,0]
+ [386,162,.95,1],[500,180,.92,1],[878,140,1.12,1],[768,154,.72,0],[818,180,.8,0],
+ [452,200,.76,0],[336,138,.7,0],[454,144,.68,0],[836,94,.7,0],[955,116,.72,0],
+ [726,204,.74,0],[532,132,.68,0],[514,232,.72,0],
+ [190,512,1.08,1],[304,504,1.15,1],[352,362,.84,0],[392,414,.84,0],
+ [484,372,.82,0],[532,472,.92,0],[326,286,.76,0],[290,324,.78,0],[170,290,.75,0],
+ [1062,196,.88,1],[814,462,.86,0],[874,418,.82,0],[962,370,.78,0],[1044,582,.82,0],[694,406,.8,0]
 ];
 const ISLAND_POLY=[
  [132,36],[280,16],[470,18],[650,28],[840,24],[980,44],[1076,46],[1092,92],[1082,128],
@@ -1754,12 +1755,13 @@ const ISLAND_POLY=[
  [840,674],[640,674],[488,672],[404,658],[310,648],[230,594],[184,562],[108,544],[112,514],
  [142,476],[72,468],[22,418],[10,340],[8,248],[24,186],[62,148],[68,114],[102,74]
 ];
+// 원화 일러스트의 실제 국경선과 정밀 일치시킨 초기 국경
 const NORTH_LINE=[
- [0,154],[54,166],[132,202],[214,228],[298,236],[384,222],[478,242],
- [562,262],[618,274],[654,268],[736,232],[828,218],[916,192],[994,160],[1056,144],[1200,144]
+ [0,158],[46,168],[115,204],[188,232],[275,240],[354,225],[422,235],
+ [496,250],[566,270],[614,282],[658,266],[728,238],[816,220],[912,194],[988,162],[1052,144],[1200,144]
 ];
 const SOUTH_LINE=[
- [626,274],[622,338],[584,404],[532,468],[546,530],[504,598],[452,652],[428,675]
+ [626,282],[626,342],[596,396],[558,442],[546,488],[554,528],[530,578],[486,622],[444,658],[420,675]
 ];
 
 function interpLine(pts,val,byY){
@@ -1783,14 +1785,16 @@ function inPoly(x,y,poly){
 const hs=(x,y)=>{let h=Math.imul(x|0,374761393)^Math.imul(y|0,668265263);h=Math.imul(h^(h>>>13),1274126177);return((h^(h>>>16))>>>0)/4294967295};
 const vn=(x,y)=>{const xi=Math.floor(x),yi=Math.floor(y),xf=x-xi,yf=y-yi,u=xf*xf*(3-2*xf),v=yf*yf*(3-2*yf);return hs(xi,yi)*(1-u)*(1-v)+hs(xi+1,yi)*u*(1-v)+hs(xi,yi+1)*(1-u)*v+hs(xi+1,yi+1)*u*v};
 const fb=(x,y)=>(vn(x,y)+vn(x*2,y*2)*.5+vn(x*4,y*4)*.25)/1.75;
+function mkRng(sd){let s=sd>>>0;return()=>{s=(s+0x6D2B79F5)>>>0;let t=Math.imul(s^(s>>>15),1|s);t^=t+Math.imul(t^(t>>>7),61|t);return((t^(t>>>14))>>>0)/4294967296}}
 
+// ── 지도 이미지 로드 ──
 const DEF_IMG_SRC='설원과 황금 평원의 전략 지도.png';
 let MAP_IMG=new Image(),IMG_OK=false,IMG_ERR=false,IMG_NAME=DEF_IMG_SRC,COMP_KEY='';
 function loadMapSrc(src,name){
  IMG_OK=false;IMG_ERR=false;IMG_NAME=name||src;COMP_KEY='';
  const im=new Image();
- im.onload=()=>{MAP_IMG=im;IMG_OK=true;IMG_ERR=false;COMP_KEY='';drawStratMap()};
- im.onerror=()=>{IMG_OK=false;IMG_ERR=true;drawStratMap()};
+ im.onload=()=>{MAP_IMG=im;IMG_OK=true;IMG_ERR=false;COMP_KEY='';drawStratMap(true)};
+ im.onerror=()=>{IMG_OK=false;IMG_ERR=true;drawStratMap(true)};
  im.src=src;
 }
 loadMapSrc(encodeURI(DEF_IMG_SRC),DEF_IMG_SRC);
@@ -1799,6 +1803,7 @@ window._pickMapFile=function(inp){
  const rd=new FileReader();rd.onload=e=>loadMapSrc(e.target.result,f.name);rd.readAsDataURL(f);
 };
 
+// ── 영토 점령 면적 이력 자동 기록 ──
 const landSnap=()=>{const o={};CN.forEach(c=>{o[c]=c===S.pc?S.pd.land:(S.nd[c]?S.nd[c].land:0)});return o};
 function diffLand(before,site){
  if(!S)return;S.tr=S.tr||[];
@@ -1815,20 +1820,21 @@ if(typeof npcTurn==='function'){
  npcTurn=function(){const b=S?landSnap():null;const r=_on.apply(this,arguments);if(b)diffLand(b,'');return r};
 }
 
+// ── 고해상도 대륙 격자 & 자연스러운 영토 점령 시뮬레이션 ──
 let GRID=null,TERR_CACHE={k:'',cur:null,stats:null};
 function initGrid(){
  if(GRID)return GRID;
  const land=new Uint8Array(GN),orig=new Int8Array(GN).fill(-1),nz=new Float32Array(GN),capCore=new Uint8Array(GN);
  const capPts=CN.map(c=>MCAP[c]);
  for(let gy=0;gy<GH;gy++)for(let gx=0;gx<GW;gx++){
-  const i=gy*GW+gx,x=(gx+.5)*5,y=(gy+.5)*5;
-  nz[i]=(fb(gx*.075,gy*.075)-.5)*2;
+  const i=gy*GW+gx,x=(gx+.5)*SX,y=(gy+.5)*SY;
+  nz[i]=(fb(gx*.045,gy*.045)-.5)*14+(fb(gx*.11,gy*.11)-.5)*4;
   if(!inPoly(x,y,ISLAND_POLY))continue;
   land[i]=1;
   const yn=interpLine(NORTH_LINE,x,false);
   const o=y<yn?0:(x<interpLine(SOUTH_LINE,y,true)?1:2);
   orig[i]=o;
-  const cp=capPts[o];if(Math.hypot(x-cp.cx,y-cp.cy)<54)capCore[i]=1;
+  const cp=capPts[o];if(Math.hypot(x-cp.cx,y-cp.cy)<58)capCore[i]=1;
  }
  GRID={land,orig,nz,capCore};return GRID;
 }
@@ -1836,13 +1842,13 @@ function bfsFrom(cur,wIdx,siteKey){
  const {land}=initGrid(),dist=new Int16Array(GN).fill(9999),q=new Int32Array(GN);let qh=0,qt=0;
  for(let i=0;i<GN;i++)if(land[i]&&cur[i]===wIdx){dist[i]=0;q[qt++]=i}
  if(siteKey&&MSHP[siteKey]){
-  const sx=Math.round(MSHP[siteKey].cx/5),sy=Math.round(MSHP[siteKey].cy/5);
-  for(let dy=-3;dy<=3;dy++)for(let dx=-3;dx<=3;dx++){
+  const sx=Math.round(MSHP[siteKey].cx/SX),sy=Math.round(MSHP[siteKey].cy/SY);
+  for(let dy=-4;dy<=4;dy++)for(let dx=-4;dx<=4;dx++){
    const gx=sx+dx,gy=sy+dy;
-   if(gx>=0&&gx<GW&&gy>=0&&gy<GH&&dx*dx+dy*dy<=10){const idx=gy*GW+gx;if(land[idx]&&dist[idx]>0){dist[idx]=0;q[qt++]=idx}}
+   if(gx>=0&&gx<GW&&gy>=0&&gy<GH&&dx*dx+dy*dy<=16){const idx=gy*GW+gx;if(land[idx]&&dist[idx]>0){dist[idx]=0;q[qt++]=idx}}
   }
  }
- if(qt===0){const cp=MCAP[CN[wIdx]],idx=Math.round(cp.cy/5)*GW+Math.round(cp.cx/5);dist[idx]=0;q[qt++]=idx}
+ if(qt===0){const cp=MCAP[CN[wIdx]],idx=Math.round(cp.cy/SY)*GW+Math.round(cp.cx/SX);dist[idx]=0;q[qt++]=idx}
  while(qh<qt){
   const i=q[qh++],d=dist[i]+1,gx=i%GW,gy=(i/GW)|0;
   if(gx>0&&land[i-1]&&dist[i-1]>d){dist[i-1]=d;q[qt++]=i-1}
@@ -1852,6 +1858,26 @@ function bfsFrom(cur,wIdx,siteKey){
  }
  return dist;
 }
+function smoothTerritory(cur){
+ const {land,capCore}=initGrid();
+ for(let pass=0;pass<2;pass++){
+  const nxt=new Int8Array(cur);
+  for(let gy=1;gy<GH-1;gy++)for(let gx=1;gx<GW-1;gx++){
+   const i=gy*GW+gx;if(!land[i]||capCore[i])continue;
+   const cnt=[0,0,0];let totN=0;
+   for(let dy=-1;dy<=1;dy++)for(let dx=-1;dx<=1;dx++){
+    if(!dx&&!dy)continue;
+    const nb=cur[(gy+dy)*GW+(gx+dx)];
+    if(nb>=0){cnt[nb]++;totN++}
+   }
+   if(totN<5)continue;
+   let best=cur[i],bc=cnt[best];
+   for(let c=0;c<3;c++)if(cnt[c]>bc){bc=cnt[c];best=c}
+   if(best!==cur[i]&&bc>=5)nxt[i]=best;
+  }
+  cur.set(nxt);
+ }
+}
 function applyTransfer(cur,wIdx,lIdx,amount,prevLand,siteKey){
  const {orig,nz,capCore}=initGrid(),cells=[];
  for(let i=0;i<GN;i++)if(cur[i]===lIdx)cells.push(i);
@@ -1859,12 +1885,24 @@ function applyTransfer(cur,wIdx,lIdx,amount,prevLand,siteKey){
  const frac=prevLand>0?Math.min(1,amount/prevLand):1;
  const k=frac>=.999?totalL:Math.max(1,Math.round(totalL*frac));
  if(k>=totalL){for(let j=0;j<totalL;j++)cur[cells[j]]=wIdx;return}
- const dist=bfsFrom(cur,wIdx,siteKey),wp=MCAP[CN[wIdx]];
+ const dist=bfsFrom(cur,wIdx,siteKey),wp=MCAP[CN[wIdx]],lp=MCAP[CN[lIdx]];
+ // 침공 거점(진입 중심점)을 정해 얇은 띠가 아니라 자연스러운 전선 돌출 형태로 확장
+ let fx,fy;
+ if(siteKey&&MSHP[siteKey]){fx=MSHP[siteKey].cx;fy=MSHP[siteKey].cy}
+ else{
+  let bestD=1e18;fx=(wp.cx+lp.cx)/2;fy=(wp.cy+lp.cy)/2;
+  for(let j=0;j<totalL;j++){
+   const i=cells[j];if(dist[i]>2)continue;
+   const x=(i%GW+.5)*SX,y=((i/GW|0)+.5)*SY;
+   const d=Math.hypot(x-lp.cx,y-lp.cy)*.65+Math.hypot(x-wp.cx,y-wp.cy)*.35;
+   if(d<bestD){bestD=d;fx=x;fy=y}
+  }
+ }
  const scored=cells.map(i=>{
-  const gx=i%GW,gy=(i/GW)|0;
-  let sc=dist[i]+nz[i]*4.5+Math.hypot(gx*5-wp.cx,gy*5-wp.cy)*.012;
-  if(orig[i]===wIdx)sc-=22;
-  if(capCore[i]&&orig[i]===lIdx)sc+=38;
+  const x=(i%GW+.5)*SX,y=((i/GW|0)+.5)*SY;
+  let sc=dist[i]*.52+Math.hypot(x-fx,y-fy)*.095+nz[i];
+  if(orig[i]===wIdx)sc-=24;
+  if(capCore[i]&&orig[i]===lIdx)sc+=48;
   return [sc,i];
  });
  scored.sort((a,b)=>a[0]-b[0]);
@@ -1886,30 +1924,371 @@ function computeTerritory(){
   });
  }
  CN.forEach((c,idx)=>{if(ls[c]<=0){const topW=CN.reduce((b,x)=>ls[x]>ls[b]?x:b,S.pc),wi=CI_MAP[topW];for(let i=0;i<GN;i++)if(cur[i]===idx)cur[i]=wi}});
+ smoothTerritory(cur);
  const origTot=[0,0,0],occ=[[0,0,0],[0,0,0],[0,0,0]];
  for(let i=0;i<GN;i++)if(G.land[i]){origTot[G.orig[i]]++;occ[cur[i]][G.orig[i]]++}
  TERR_CACHE={k:key,cur,stats:{origTot,occ}};return TERR_CACHE;
 }
 
-let _mCv=null,_tCv=null,_compCv=null;
+// ── 국가별 실제 일러스트 지형·식생·건물 캔버스 생성기 (점령지 대체용) ──
+const BIOME_CV=[null,null,null];
+function nearLandmark(x,y,pad){
+ for(const k of Object.keys(MSHP)){const s=MSHP[k];if(((x-s.cx)/(s.rx+pad))**2+((y-s.cy)/(s.ry+pad*.75))**2<1)return true}
+ for(const c of CN){const b=MCAP[c];if(((x-b.cx)/(b.rx+pad))**2+((y-b.cy)/(b.ry+pad*.75))**2<1)return true}
+ return false;
+}
+function drawPine(g,x,y,s){
+ g.save();g.translate(x,y);g.scale(s,s);
+ g.fillStyle='rgba(12,26,48,.32)';g.beginPath();g.ellipse(3,2,9,3.5,0,0,6.28);g.fill();
+ g.fillStyle='#3b2d22';g.fillRect(-1.5,-4,3,5);
+ for(let i=0;i<3;i++){
+  const yy=-4-i*6.2,w=9.5-i*2,h=9.5-i*.8;
+  g.fillStyle=i===0?'#18354e':i===1?'#1f4664':'#28597a';
+  g.strokeStyle='#0d1e30';g.lineWidth=.9;
+  g.beginPath();g.moveTo(0,yy-h);g.lineTo(-w,yy);g.lineTo(w,yy);g.closePath();g.fill();g.stroke();
+  g.fillStyle='#edf5fc';
+  g.beginPath();g.moveTo(0,yy-h);g.lineTo(-w*.52,yy-h*.38);g.lineTo(-w*.18,yy-h*.5);g.lineTo(w*.15,yy-h*.35);g.lineTo(w*.52,yy-h*.42);g.closePath();g.fill();
+ }
+ g.restore();
+}
+function drawBroadTree(g,x,y,s,c1,c2,c3){
+ g.save();g.translate(x,y);g.scale(s,s);
+ g.fillStyle='rgba(12,24,14,.32)';g.beginPath();g.ellipse(3,2,9,4,0,0,6.28);g.fill();
+ g.fillStyle='#5c4028';g.fillRect(-1.8,-5,3.6,6);
+ g.fillStyle=c1;g.strokeStyle='#152414';g.lineWidth=.9;
+ g.beginPath();g.arc(-4.5,-8.5,5.6,0,6.28);g.arc(4.5,-8,5.4,0,6.28);g.arc(0,-12.5,6.4,0,6.28);g.fill();g.stroke();
+ g.fillStyle=c2;g.beginPath();g.arc(-2,-11.5,5.2,0,6.28);g.arc(3,-9.5,4.2,0,6.28);g.fill();
+ g.fillStyle=c3;g.beginPath();g.arc(-2.5,-13.5,3.1,0,6.28);g.fill();
+ g.restore();
+}
+function drawMtnPeak(g,x,y,s,ci){
+ g.save();g.translate(x,y);g.scale(s,s);
+ const dark=ci===0?'#3a4f6d':ci===1?'#7c5b37':'#2f4742';
+ const lit=ci===0?'#6e89ab':ci===1?'#b88c52':'#4e6e64';
+ const cap=ci===0?'#f1f7fd':ci===1?'#e5cc93':'#c8dcd5';
+ g.fillStyle='rgba(0,0,0,.22)';g.beginPath();g.ellipse(4,3,24,7,0,0,6.28);g.fill();
+ g.beginPath();g.moveTo(-24,2);g.lineTo(-4,-24);g.lineTo(5,-16);g.lineTo(14,-28);g.lineTo(26,2);g.closePath();
+ g.fillStyle=dark;g.fill();g.strokeStyle='#182028';g.lineWidth=1;g.stroke();
+ g.beginPath();g.moveTo(-24,2);g.lineTo(-4,-24);g.lineTo(0,2);g.closePath();g.fillStyle=lit;g.fill();
+ g.beginPath();g.moveTo(5,-16);g.lineTo(14,-28);g.lineTo(13,2);g.lineTo(2,2);g.closePath();g.fillStyle=lit;g.fill();
+ g.fillStyle=cap;
+ g.beginPath();g.moveTo(-4,-24);g.lineTo(-11,-14);g.lineTo(-5,-16);g.lineTo(0,-12);g.lineTo(2,-17);g.closePath();g.fill();
+ g.beginPath();g.moveTo(14,-28);g.lineTo(8,-18);g.lineTo(14,-19);g.lineTo(19,-15);g.closePath();g.fill();
+ g.restore();
+}
+function drawWheatField(g,x,y,w,h,ang){
+ g.save();g.translate(x,y);g.rotate(ang);
+ g.fillStyle='#5c6e2c';g.fillRect(-w/2-2,-h/2-2,w+4,h+4);
+ const gr=g.createLinearGradient(-w/2,-h/2,w/2,h/2);
+ gr.addColorStop(0,'#f5ce52');gr.addColorStop(.55,'#e5b334');gr.addColorStop(1,'#c78d1e');
+ g.fillStyle=gr;g.fillRect(-w/2,-h/2,w,h);
+ g.strokeStyle='rgba(128,82,12,.38)';g.lineWidth=1.1;
+ for(let yy=-h/2+4;yy<h/2;yy+=4.5){g.beginPath();g.moveTo(-w/2+1,yy);g.lineTo(w/2-1,yy);g.stroke()}
+ g.strokeStyle='#6b5122';g.lineWidth=1.2;g.strokeRect(-w/2,-h/2,w,h);
+ g.restore();
+}
+function drawRiceTerrace(g,x,y,r){
+ g.save();g.translate(x,y);
+ const cols=['#4b9944','#62b851','#7bd062','#95e074'];
+ for(let i=0;i<4;i++){
+  const rx=r*(1-i*.2),ry=r*.48*(1-i*.18),yy=-i*5.5;
+  g.fillStyle=cols[i];g.strokeStyle='#245224';g.lineWidth=1;
+  g.beginPath();g.ellipse(i*2,yy,rx,ry,-.12,0,6.28);g.fill();g.stroke();
+  g.strokeStyle='rgba(220,252,200,.55)';g.lineWidth=1;
+  g.beginPath();g.ellipse(i*2,yy-1,rx*.86,ry*.78,-.12,3.4,6.0);g.stroke();
+ }
+ g.restore();
+}
+function drawIcePond(g,x,y,rx,ry){
+ g.save();g.translate(x,y);
+ g.fillStyle='#5ca0d6';g.strokeStyle='#dbeafe';g.lineWidth=2;
+ g.beginPath();g.ellipse(0,0,rx,ry,0,0,6.28);g.fill();g.stroke();
+ g.strokeStyle='rgba(235,248,255,.75)';g.lineWidth=1;
+ g.beginPath();g.moveTo(-rx*.6,-ry*.2);g.lineTo(0,ry*.1);g.lineTo(rx*.55,-ry*.3);g.moveTo(0,ry*.1);g.lineTo(rx*.2,ry*.65);g.stroke();
+ g.restore();
+}
+function drawFactionBldg(g,ci,x,y,sc,hasRing){
+ g.save();g.translate(x,y);g.scale(sc,sc);
+ if(hasRing){
+  g.fillStyle=ci===0?'#d2e4f7':ci===1?'#e7d49e':'#b6d6b4';
+  g.strokeStyle=PAL[CN[ci]].ring;g.lineWidth=2.6;
+  g.beginPath();g.ellipse(0,8,34,15,0,0,6.28);g.fill();g.stroke();
+ }
+ g.fillStyle='rgba(0,0,0,.35)';g.beginPath();g.ellipse(2,10,24,9,0,0,6.28);g.fill();
+ if(ci===0){
+  // 북풍국: 석조 성벽 + 뾰족한 푸른 설원 지붕 성채
+  g.fillStyle='#8c9eb4';g.strokeStyle='#172233';g.lineWidth=1.2;
+  g.fillRect(-18,-6,36,14);g.strokeRect(-18,-6,36,14);
+  g.fillStyle='#647892';g.fillRect(0,-6,18,14);
+  // 좌우 원탑
+  [-17,17].forEach(tx=>{
+   g.fillStyle='#9eb0c4';g.fillRect(tx-5,-20,10,24);g.strokeRect(tx-5,-20,10,24);
+   g.fillStyle='#2563eb';g.beginPath();g.moveTo(tx-7,-20);g.lineTo(tx,-33);g.lineTo(tx+7,-20);g.closePath();g.fill();g.stroke();
+   g.fillStyle='#e0f2fe';g.beginPath();g.moveTo(tx-3,-26);g.lineTo(tx,-33);g.lineTo(tx+2,-26);g.closePath();g.fill();
+  });
+  // 중앙 주성탑
+  g.fillStyle='#aabbd0';g.fillRect(-9,-26,18,30);g.strokeRect(-9,-26,18,30);
+  g.fillStyle='#1d4ed8';g.beginPath();g.moveTo(-12,-26);g.lineTo(0,-44);g.lineTo(12,-26);g.closePath();g.fill();g.stroke();
+  g.fillStyle='#60a5fa';g.beginPath();g.moveTo(-12,-26);g.lineTo(0,-44);g.lineTo(0,-26);g.closePath();g.fill();
+  g.fillStyle='#f8fafc';g.beginPath();g.moveTo(-4,-37);g.lineTo(0,-44);g.lineTo(4,-37);g.closePath();g.fill();
+  g.fillStyle='#1e293b';g.beginPath();g.arc(0,8,4.5,Math.PI,0);g.fill();
+  g.fillStyle='#fde047';g.fillRect(-3,-18,2,4);g.fillRect(2,-18,2,4);
+ }else if(ci===1){
+  // 서라국: 따뜻한 사암 성곽 + 황금 양파 돔 성채
+  g.fillStyle='#e2ca94';g.strokeStyle='#3d2a12';g.lineWidth=1.2;
+  g.fillRect(-19,-6,38,15);g.strokeRect(-19,-6,38,15);
+  g.fillStyle='#c4a66a';g.fillRect(0,-6,19,15);
+  [-16,16].forEach(tx=>{
+   g.fillStyle='#e8d3a2';g.fillRect(tx-5,-19,10,23);g.strokeRect(tx-5,-19,10,23);
+   g.fillStyle='#f59e0b';g.beginPath();g.arc(tx,-21,6.5,Math.PI,0);g.closePath();g.fill();g.stroke();
+   g.fillStyle='#fef08a';g.beginPath();g.arc(tx-2,-23,2.2,0,6.28);g.fill();
+  });
+  g.fillStyle='#edd8a8';g.fillRect(-10,-24,20,28);g.strokeRect(-10,-24,20,28);
+  g.fillStyle='#d97706';g.beginPath();g.arc(0,-25,11,Math.PI,0);g.closePath();g.fill();g.stroke();
+  g.fillStyle='#fbbf24';g.beginPath();g.arc(-3,-27,6.5,Math.PI,0);g.fill();
+  g.strokeStyle='#fef08a';g.lineWidth=1.6;g.beginPath();g.moveTo(0,-36);g.lineTo(0,-43);g.stroke();
+  g.fillStyle='#451a03';g.beginPath();g.arc(0,9,4.5,Math.PI,0);g.fill();
+  g.fillStyle='#fef3c7';g.fillRect(-5,-16,3,5);g.fillRect(2,-16,3,5);
+ }else{
+  // 남월국: 석축 기단 + 붉은 기둥 + 겹처마 청록 기와 누각
+  g.fillStyle='#788276';g.strokeStyle='#142416';g.lineWidth=1.2;
+  g.beginPath();g.moveTo(-21,9);g.lineTo(-17,-2);g.lineTo(17,-2);g.lineTo(21,9);g.closePath();g.fill();g.stroke();
+  // 1층 몸체 + 처마
+  g.fillStyle='#9b3a2e';g.fillRect(-14,-13,28,11);g.strokeRect(-14,-13,28,11);
+  g.fillStyle='#15803d';g.beginPath();g.moveTo(-22,-11);g.quadraticCurveTo(-12,-14,-10,-21);g.lineTo(10,-21);g.quadraticCurveTo(12,-14,22,-11);g.closePath();g.fill();g.stroke();
+  g.strokeStyle='#86efac';g.lineWidth=1;g.beginPath();g.moveTo(-19,-12);g.lineTo(19,-12);g.stroke();
+  // 2층 몸체 + 처마
+  g.fillStyle='#b44636';g.strokeStyle='#142416';g.lineWidth=1.1;g.fillRect(-9,-29,18,9);g.strokeRect(-9,-29,18,9);
+  g.fillStyle='#16a34a';g.beginPath();g.moveTo(-17,-27);g.quadraticCurveTo(-7,-30,0,-40);g.quadraticCurveTo(7,-30,17,-27);g.closePath();g.fill();g.stroke();
+  g.fillStyle='#fde047';g.beginPath();g.arc(0,-41,2,0,6.28);g.fill();
+  g.fillStyle='#fef08a';g.fillRect(-3,-10,6,5);
+ }
+ g.restore();
+}
+
+function getBiomeCanvas(ci){
+ if(BIOME_CV[ci])return BIOME_CV[ci];
+ const cv=document.createElement('canvas');cv.width=W;cv.height=H;
+ const g=cv.getContext('2d');
+ // 1) 고저 음영이 살아있는 국가별 실제 대지 질감
+ const bg=document.createElement('canvas');bg.width=GW;bg.height=GH;
+ const bx=bg.getContext('2d'),im=bx.createImageData(GW,GH),d=im.data;
+ for(let gy=0;gy<GH;gy++)for(let gx=0;gx<GW;gx++){
+  const i=gy*GW+gx,j=i*4;
+  const h=fb(gx*.035+ci*13,gy*.035+ci*7),h2=fb(gx*.09+ci*5,gy*.09);
+  const sh=.84+(h-fb((gx+1)*.035+ci*13,(gy+1)*.035+ci*7))*2.6;
+  let r,gr,b;
+  if(ci===0){
+   // 북풍국 설원
+   const k=h*.7+h2*.3;
+   r=196+k*46;gr=214+k*34;b=236+k*18;
+  }else if(ci===1){
+   // 서라국 황금 평원
+   const k=h*.65+h2*.35;
+   r=138+k*56;gr=148+k*36;b=66+k*26;
+  }else{
+   // 남월국 비취 초원/산림
+   const k=h*.65+h2*.35;
+   r=48+k*36;gr=104+k*44;b=52+k*28;
+  }
+  d[j]=Math.max(0,Math.min(255,r*sh));
+  d[j+1]=Math.max(0,Math.min(255,gr*sh));
+  d[j+2]=Math.max(0,Math.min(255,b*sh));
+  d[j+3]=255;
+ }
+ bx.putImageData(im,0,0);
+ g.imageSmoothingEnabled=true;
+ g.drawImage(bg,0,0,W,H);
+
+ const rng=mkRng(1009+ci*7919);
+ // 2) 가도(도로) 연결
+ g.save();
+ g.lineCap='round';g.lineJoin='round';
+ const roadBase=ci===0?'#b8cfe4':ci===1?'#cca96e':'#9ca688';
+ const roadEdge=ci===0?'#6e8aa8':ci===1?'#7c5f32':'#3d523a';
+ const pts=BLDGS.map(b=>[b[0],b[1]]);
+ for(let i=0;i<pts.length;i++)for(let j=i+1;j<pts.length;j++){
+  const dist=Math.hypot(pts[i][0]-pts[j][0],pts[i][1]-pts[j][1]);
+  if(dist<175){
+   const mx=(pts[i][0]+pts[j][0])/2+(rng()-.5)*22,my=(pts[i][1]+pts[j][1])/2+(rng()-.5)*22;
+   g.strokeStyle=roadEdge;g.lineWidth=7.5;g.beginPath();g.moveTo(pts[i][0],pts[i][1]);g.quadraticCurveTo(mx,my,pts[j][0],pts[j][1]);g.stroke();
+   g.strokeStyle=roadBase;g.lineWidth=4.5;g.stroke();
+  }
+ }
+ g.restore();
+
+ // 3) 국가 고유 지형 요소 (밀밭 / 계단식 논 / 빙하 연못)
+ for(let n=0;n<(ci===1?46:ci===2?26:16);n++){
+  const x=45+rng()*(W-90),y=45+rng()*(H-90);
+  if(nearLandmark(x,y,24))continue;
+  if(BLDGS.some(b=>Math.hypot(x-b[0],y-b[1])<42))continue;
+  if(ci===0)drawIcePond(g,x,y,16+rng()*18,8+rng()*9);
+  else if(ci===1)drawWheatField(g,x,y,34+rng()*34,20+rng()*18,(rng()-.5)*.45);
+  else drawRiceTerrace(g,x,y,24+rng()*18);
+ }
+
+ // 4) 산봉우리·숲·건물을 Y축 순(원근 정렬)으로 배치
+ const items=[];
+ // 산맥 봉우리
+ for(let n=0;n<(ci===0?24:ci===2?26:12);n++){
+  const x=35+rng()*(W-70),y=50+rng()*(H-85);
+  if(nearLandmark(x,y,36))continue;
+  if(BLDGS.some(b=>Math.hypot(x-b[0],y-b[1])<48))continue;
+  if(fb(x*.009+ci*3,y*.009)>.56)items.push({y,fn:()=>drawMtnPeak(g,x,y,.75+rng()*.65,ci)});
+ }
+ // 식생(침엽수 / 활엽수 / 비취숲+벚꽃)
+ const treeCount=ci===2?340:ci===0?240:180;
+ for(let n=0;n<treeCount;n++){
+  const x=25+rng()*(W-50),y=35+rng()*(H-60);
+  if(nearLandmark(x,y,16))continue;
+  if(BLDGS.some(b=>Math.hypot(x-b[0],y-b[1])<30))continue;
+  const sc=.65+rng()*.55;
+  if(ci===0)items.push({y,fn:()=>drawPine(g,x,y,sc)});
+  else if(ci===1)items.push({y,fn:()=>drawBroadTree(g,x,y,sc,'#4d702a','#6f9638','#9dc24a')});
+  else{
+   if(rng()<.13)items.push({y,fn:()=>drawBroadTree(g,x,y,sc,'#db7093','#f9a8d4','#fdf2f8')});
+   else items.push({y,fn:()=>drawBroadTree(g,x,y,sc,'#184d27','#27753a','#49a653')});
+  }
+ }
+ // 정복된 마을·요새 건물
+ BLDGS.forEach(([x,y,sc,ring])=>{
+  items.push({y:y+8,fn:()=>drawFactionBldg(g,ci,x,y,sc,ring)});
+ });
+ // 함락된 적 본성 자리에도 승자 국가의 대궁성 배치
+ CN.forEach((c,origIdx)=>{
+  if(origIdx===ci)return;
+  const b=MCAP[c];
+  items.push({y:b.cy+4,fn:()=>drawFactionBldg(g,ci,b.cx,b.cy-6,1.65,1)});
+ });
+
+ items.sort((a,b)=>a.y-b.y);
+ items.forEach(it=>it.fn());
+ BIOME_CV[ci]=cv;
+ return cv;
+}
+
+// ── 부드러운 곡선 국경 추출 (Marching Squares + Chaikin 2회 보정) ──
+function traceSmoothBorders(cur,orig,land){
+ const res=[];
+ for(let a=0;a<3;a++)for(let b=a+1;b<3;b++){
+  const segs=[];
+  // 수직 경계 (gx,gy) <-> (gx+1,gy)
+  for(let gy=0;gy<GH;gy++)for(let gx=0;gx<GW-1;gx++){
+   const i=gy*GW+gx,j=i+1;if(!land[i]||!land[j])continue;
+   const c1=cur[i],c2=cur[j];
+   if(!((c1===a&&c2===b)||(c1===b&&c2===a)))continue;
+   if(c1===orig[i]&&c2===orig[j])continue; // 원래 untouched 국경은 원화 그대로 유지
+   segs.push([gy*(GW+1)+(gx+1),(gy+1)*(GW+1)+(gx+1)]);
+  }
+  // 수평 경계 (gx,gy) <-> (gx,gy+1)
+  for(let gy=0;gy<GH-1;gy++)for(let gx=0;gx<GW;gx++){
+   const i=gy*GW+gx,j=i+GW;if(!land[i]||!land[j])continue;
+   const c1=cur[i],c2=cur[j];
+   if(!((c1===a&&c2===b)||(c1===b&&c2===a)))continue;
+   if(c1===orig[i]&&c2===orig[j])continue;
+   segs.push([(gy+1)*(GW+1)+gx,(gy+1)*(GW+1)+(gx+1)]);
+  }
+  if(!segs.length)continue;
+  const adj=new Map();
+  segs.forEach(([u,v],idx)=>{
+   if(!adj.has(u))adj.set(u,[]);if(!adj.has(v))adj.set(v,[]);
+   adj.get(u).push([v,idx]);adj.get(v).push([u,idx]);
+  });
+  const used=new Uint8Array(segs.length),chains=[];
+  const walk=start=>{
+   const arr=[start];let curV=start;
+   while(true){
+    const list=adj.get(curV);let nxt=-1;
+    for(let q=0;q<list.length;q++){if(!used[list[q][1]]){used[list[q][1]]=1;nxt=list[q][0];break}}
+    if(nxt<0)break;
+    arr.push(nxt);curV=nxt;
+    if(adj.get(curV).length!==2)break;
+   }
+   return arr;
+  };
+  for(const [v,list] of adj)if(list.length!==2){
+   for(let q=0;q<list.length;q++)if(!used[list[q][1]])chains.push(walk(v));
+  }
+  for(const [v,list] of adj)for(let q=0;q<list.length;q++)if(!used[list[q][1]])chains.push(walk(v));
+
+  const smooth=pts=>{
+   if(pts.length<3)return pts;
+   const closed=pts[0][0]===pts[pts.length-1][0]&&pts[0][1]===pts[pts.length-1][1];
+   let p=pts;
+   for(let it=0;it<2;it++){
+    const out=[];
+    if(!closed)out.push(p[0]);
+    for(let i=0;i<p.length-1;i++){
+     const p0=p[i],p1=p[i+1];
+     out.push([p0[0]*.75+p1[0]*.25,p0[1]*.75+p1[1]*.25],[p0[0]*.25+p1[0]*.75,p0[1]*.25+p1[1]*.75]);
+    }
+    if(closed)out.push(out[0]);else out.push(p[p.length-1]);
+    p=out;
+   }
+   return p;
+  };
+  const paths=chains.filter(c=>c.length>=2).map(ch=>smooth(ch.map(k=>[(k%(GW+1))*SX,((k/(GW+1))|0)*SY])));
+  if(paths.length)res.push({a,b,paths});
+ }
+ return res;
+}
+
+// ── 오프스크린 합성 캐시 ──
+let _mCv=null,_tCv=null,_compCv=null,_islCv=null;
 function getOff(){
  if(!_mCv){_mCv=document.createElement('canvas');_mCv.width=GW;_mCv.height=GH}
  if(!_tCv){_tCv=document.createElement('canvas');_tCv.width=W;_tCv.height=H}
  if(!_compCv){_compCv=document.createElement('canvas');_compCv.width=W;_compCv.height=H}
- return[_mCv,_tCv,_compCv];
+ if(!_islCv){
+  _islCv=document.createElement('canvas');_islCv.width=W;_islCv.height=H;
+  const ig=_islCv.getContext('2d');
+  ig.fillStyle='#fff';ig.beginPath();
+  ISLAND_POLY.forEach(([x,y],i)=>{if(i)ig.lineTo(x,y);else ig.moveTo(x,y)});
+  ig.closePath();ig.fill();
+ }
+ return[_mCv,_tCv,_compCv,_islCv];
 }
-function drawTintEllipse(ctx,cx,cy,rx,ry,pal,mulA,colA,overA){
- ctx.save();ctx.beginPath();ctx.ellipse(cx,cy,rx,ry,0,0,Math.PI*2);ctx.clip();
- const g1=ctx.createRadialGradient(cx,cy,rx*.15,cx,cy,Math.max(rx,ry));
- g1.addColorStop(0,pal.mul);g1.addColorStop(.8,pal.mul);g1.addColorStop(1,'rgba(255,255,255,0)');
- ctx.globalCompositeOperation='multiply';ctx.globalAlpha=mulA;ctx.fillStyle=g1;ctx.fillRect(cx-rx-2,cy-ry-2,rx*2+4,ry*2+4);
- const g2=ctx.createRadialGradient(cx,cy,rx*.2,cx,cy,Math.max(rx,ry));
- g2.addColorStop(0,pal.hue);g2.addColorStop(.78,pal.hue);g2.addColorStop(1,'rgba(0,0,0,0)');
- ctx.globalCompositeOperation='color';ctx.globalAlpha=colA;ctx.fillStyle=g2;ctx.fillRect(cx-rx-2,cy-ry-2,rx*2+4,ry*2+4);
- if(overA>0){ctx.globalCompositeOperation='source-over';ctx.globalAlpha=overA;ctx.fillStyle=pal.hx;ctx.fillRect(cx-rx-2,cy-ry-2,rx*2+4,ry*2+4)}
- ctx.restore();
+function buildFactionMask(mCv,tCv,islCv,cur,ci,onlyConquered,orig,land){
+ const mx=mCv.getContext('2d'),tx=tCv.getContext('2d');
+ const im=mx.createImageData(GW,GH),d=im.data;let cnt=0;
+ if(onlyConquered){
+  // 점령지 + 승자 본토와 맞닿은 구 국경 2셀을 함께 덮어 옛 국경선을 깨끗하게 제거
+  const flag=new Uint8Array(GN);
+  for(let i=0;i<GN;i++)if(land[i]&&cur[i]===ci&&orig[i]!==ci){flag[i]=1;cnt++}
+  if(!cnt)return false;
+  const exp=new Uint8Array(flag);
+  for(let gy=2;gy<GH-2;gy++)for(let gx=2;gx<GW-2;gx++){
+   const i=gy*GW+gx;if(!land[i]||cur[i]!==ci||flag[i])continue;
+   if(flag[i-1]||flag[i+1]||flag[i-GW]||flag[i+GW]||flag[i-2]||flag[i+2]||flag[i-GW*2]||flag[i+GW*2])exp[i]=1;
+  }
+  for(let i=0;i<GN;i++)if(exp[i]){const j=i*4;d[j]=d[j+1]=d[j+2]=d[j+3]=255}
+ }else{
+  for(let i=0;i<GN;i++)if(land[i]&&cur[i]===ci){const j=i*4;d[j]=d[j+1]=d[j+2]=d[j+3]=255;cnt++}
+  if(!cnt)return false;
+ }
+ mx.putImageData(im,0,0);
+ tx.save();tx.globalCompositeOperation='source-over';tx.clearRect(0,0,W,H);tx.imageSmoothingEnabled=true;
+ try{tx.filter='blur(3.5px)'}catch(e){}
+ tx.drawImage(mCv,0,0,W,H);
+ try{tx.filter='none'}catch(e){}
+ // 해안선 밖 바다로 절대 넘치지 않도록 대륙 마스크로 절단
+ tx.globalCompositeOperation='destination-in';
+ tx.drawImage(islCv,0,0);
+ if(onlyConquered){
+  // 6대 전략 거점 원형 광장은 원화 유지 (거점 점령 시 별도 깔끔하게 채색)
+  tx.globalCompositeOperation='destination-out';
+  Object.keys(MSHP).forEach(k=>{
+   const s=MSHP[k];
+   const rg=tx.createRadialGradient(s.cx,s.cy,s.rx*.65,s.cx,s.cy,s.rx*1.12);
+   rg.addColorStop(0,'rgba(0,0,0,1)');rg.addColorStop(1,'rgba(0,0,0,0)');
+   tx.fillStyle=rg;tx.beginPath();tx.ellipse(s.cx,s.cy,s.rx*1.15,s.ry*1.25,0,0,6.28);tx.fill();
+  });
+ }
+ tx.restore();
+ return true;
 }
-function drawStratMap(){
+
+function drawStratMap(force){
  const cv=document.getElementById('mapCv');if(!cv||!S)return;
  const dst=cv.getContext('2d');
  if(!IMG_OK){
@@ -1920,87 +2299,108 @@ function drawStratMap(){
   dst.fillText('우측 상단 [⚙️ 설정] → [🖼 지도 이미지 선택]에서 지도 파일을 직접 지정할 수 있습니다.',W/2,H/2+20);
   return;
  }
- const rawMode=!!S.mRaw,vivid=S.mViv!==false,TC=computeTerritory();
+ const rawMode=!!S.mRaw,TC=computeTerritory();
  const shKey=Object.keys(MSHP).map(k=>S.sh[k].owner||'').join(',');
- const cKey=TC.k+'|'+shKey+'|'+rawMode+'|'+vivid+'|'+IMG_NAME;
- const [mCv,tCv,compCv]=getOff();
- if(COMP_KEY!==cKey){
+ const cKey=TC.k+'|'+shKey+'|'+rawMode+'|'+IMG_NAME;
+ const [mCv,tCv,compCv,islCv]=getOff();
+ if(force||COMP_KEY!==cKey){
   COMP_KEY=cKey;
   const ctx=compCv.getContext('2d'),G=initGrid(),cur=TC.cur;
   ctx.globalCompositeOperation='source-over';ctx.globalAlpha=1;
   ctx.drawImage(MAP_IMG,0,0,W,H);
+
   if(!rawMode){
-   const mx=mCv.getContext('2d'),tx=tCv.getContext('2d');
+   // 1) 빼앗은 땅을 승자 국가의 실제 지형·숲·밭·건물 일러스트로 교체
    for(let ci=0;ci<3;ci++){
-    const pal=PAL[CN[ci]],im=mx.createImageData(GW,GH),d=im.data;let cnt=0;
-    for(let i=0;i<GN;i++)if(G.land[i]&&cur[i]===ci&&G.orig[i]!==ci){const j=i*4;d[j]=d[j+1]=d[j+2]=d[j+3]=255;cnt++}
-    if(!cnt)continue;
-    mx.putImageData(im,0,0);
-    tx.save();tx.globalCompositeOperation='source-over';tx.clearRect(0,0,W,H);tx.imageSmoothingEnabled=true;
-    try{tx.filter='blur(3px)'}catch(e){}
-    tx.drawImage(mCv,0,0,W,H);
-    try{tx.filter='none'}catch(e){}
-    tx.globalCompositeOperation='source-in';tx.fillStyle=pal.mul;tx.fillRect(0,0,W,H);
-    ctx.save();ctx.globalCompositeOperation='multiply';ctx.globalAlpha=vivid?.68:.52;ctx.drawImage(tCv,0,0);ctx.restore();
-    tx.globalCompositeOperation='source-in';tx.fillStyle=pal.hue;tx.fillRect(0,0,W,H);
-    ctx.save();ctx.globalCompositeOperation='color';ctx.globalAlpha=vivid?.76:.60;ctx.drawImage(tCv,0,0);ctx.restore();
-    ctx.save();ctx.globalCompositeOperation='source-over';ctx.globalAlpha=vivid?.18:.10;ctx.drawImage(tCv,0,0);ctx.restore();
+    if(!buildFactionMask(mCv,tCv,islCv,cur,ci,true,G.orig,G.land))continue;
+    const biome=getBiomeCanvas(ci);
+    const tx=tCv.getContext('2d');
+    tx.save();
+    tx.globalCompositeOperation='source-in';
+    tx.drawImage(biome,0,0);
     tx.restore();
+    ctx.save();
+    ctx.globalCompositeOperation='source-over';
+    ctx.globalAlpha=.96;
+    ctx.drawImage(tCv,0,0);
+    ctx.restore();
    }
-   CN.forEach((c,origIdx)=>{
-    const b=MCAP[c],gi=Math.min(GH-1,Math.max(0,Math.floor(b.cy/5)))*GW+Math.min(GW-1,Math.max(0,Math.floor(b.cx/5))),nowIdx=cur[gi];
-    if(nowIdx>=0&&nowIdx!==origIdx){
-     const pal=PAL[CN[nowIdx]];
-     drawTintEllipse(ctx,b.bx,b.by,b.brx,b.bry,pal,.58,.86,.22);
-     drawTintEllipse(ctx,b.cx,b.cy,b.rx,b.ry,pal,.42,.72,.16);
-     ctx.save();ctx.beginPath();ctx.ellipse(b.cx,b.cy,b.rx,b.ry,0,0,Math.PI*2);
-     ctx.strokeStyle='rgba(0,0,0,.65)';ctx.lineWidth=8;ctx.stroke();
-     ctx.strokeStyle=pal.ring;ctx.lineWidth=4.5;ctx.stroke();
-     ctx.strokeStyle=pal.hi;ctx.lineWidth=1.6;ctx.stroke();ctx.restore();
-    }
+
+   // 2) 새로 형성된 국경선을 원화 스타일의 매끄러운 양면 컬러 리본으로 그리기
+   const borders=traceSmoothBorders(cur,G.orig,G.land);
+   borders.forEach(({a,b,paths})=>{
+    const p2=new Path2D();
+    paths.forEach(pts=>{
+     p2.moveTo(pts[0][0],pts[0][1]);
+     for(let i=1;i<pts.length;i++)p2.lineTo(pts[i][0],pts[i][1]);
+    });
+    // 어두운 외곽 음영
+    ctx.save();
+    ctx.lineCap='round';ctx.lineJoin='round';
+    ctx.strokeStyle='rgba(10,16,26,.55)';ctx.lineWidth=8;ctx.stroke(p2);
+    ctx.restore();
+    // a 국가 쪽 컬러 리본 & b 국가 쪽 컬러 리본
+    [a,b].forEach(ci=>{
+     if(!buildFactionMask(mCv,tCv,islCv,cur,ci,false,G.orig,G.land))return;
+     const tx=tCv.getContext('2d');
+     tx.save();
+     tx.globalCompositeOperation='source-in';
+     tx.lineCap='round';tx.lineJoin='round';
+     tx.strokeStyle=PAL[CN[ci]].ring;tx.lineWidth=7.5;
+     tx.stroke(p2);
+     tx.restore();
+     ctx.save();ctx.globalAlpha=.92;ctx.drawImage(tCv,0,0);ctx.restore();
+    });
+    // 중앙 미세 구분선
+    ctx.save();
+    ctx.lineCap='round';ctx.lineJoin='round';
+    ctx.strokeStyle='rgba(255,255,255,.42)';ctx.lineWidth=1.1;ctx.stroke(p2);
+    ctx.restore();
    });
-   BLDGS.forEach(([x,y,rx,ry,hasRing])=>{
-    const gi=Math.min(GH-1,Math.max(0,Math.floor(y/5)))*GW+Math.min(GW-1,Math.max(0,Math.floor(x/5)));
-    const nowIdx=cur[gi],origIdx=G.orig[gi];
-    if(nowIdx>=0&&origIdx>=0&&nowIdx!==origIdx){
-     const pal=PAL[CN[nowIdx]];drawTintEllipse(ctx,x,y,rx,ry,pal,.54,.84,.2);
-     if(hasRing){ctx.save();ctx.beginPath();ctx.ellipse(x,y+ry*.35,rx*.9,ry*.45,0,0,Math.PI*2);ctx.strokeStyle='rgba(0,0,0,.55)';ctx.lineWidth=4;ctx.stroke();ctx.strokeStyle=pal.ring;ctx.lineWidth=2.2;ctx.stroke();ctx.restore()}
-    }
-   });
-   ctx.save();
-   for(let gy=1;gy<GH-1;gy++)for(let gx=1;gx<GW-1;gx++){
-    const i=gy*GW+gx;if(!G.land[i])continue;
-    const c=cur[i],nbs=[i-1,i+1,i-GW,i+GW];let diff=-1,changed=c!==G.orig[i];
-    for(let q=0;q<4;q++){const nb=nbs[q];if(G.land[nb]&&cur[nb]!==c){diff=cur[nb];if(cur[nb]!==G.orig[nb])changed=true;break}}
-    if(diff>=0&&changed){
-     const px=gx*5+2.5,py=gy*5+2.5;
-     ctx.fillStyle='rgba(12,15,22,.65)';ctx.beginPath();ctx.arc(px,py,4.4,0,Math.PI*2);ctx.fill();
-     ctx.fillStyle=PAL[CN[c]].ring;ctx.beginPath();ctx.arc(px,py,2.6,0,Math.PI*2);ctx.fill();
-    }
-   }
-   ctx.restore();
   }
+
+  // 3) 전략 거점 점령 시 깔끔한 동그라미 테두리 + 건물 지붕 색상 변환 (흐릿한 번짐 제거)
   Object.keys(MSHP).forEach(k=>{
    const owner=S.sh[k]&&S.sh[k].owner;if(!owner||!PAL[owner])return;
    const st=MSHP[k],pal=PAL[owner];
-   drawTintEllipse(ctx,st.bx,st.by,st.brx,st.bry,pal,.58,.88,.24);
-   drawTintEllipse(ctx,st.cx,st.cy,st.rx,st.ry,pal,.45,.75,.20);
-   ctx.save();ctx.beginPath();ctx.ellipse(st.cx,st.cy,st.rx,st.ry,0,0,Math.PI*2);
-   ctx.shadowColor=pal.ring;ctx.shadowBlur=12;
-   ctx.strokeStyle='rgba(0,0,0,.72)';ctx.lineWidth=8.5;ctx.stroke();
-   ctx.strokeStyle=pal.ring;ctx.lineWidth=5;ctx.stroke();
-   ctx.shadowBlur=0;ctx.strokeStyle=pal.hi;ctx.lineWidth=1.8;ctx.stroke();ctx.restore();
+   // 건물 부위만 깔끔하게 색상 전환 (source-over 흐림 없음)
+   ctx.save();
+   ctx.beginPath();ctx.ellipse(st.bx,st.by,st.brx*.92,st.bry*.88,0,0,Math.PI*2);ctx.clip();
+   ctx.globalCompositeOperation='color';ctx.globalAlpha=.72;ctx.fillStyle=pal.hue;
+   ctx.fillRect(st.bx-st.brx,st.by-st.bry,st.brx*2,st.bry*2);
+   ctx.globalCompositeOperation='multiply';ctx.globalAlpha=.26;ctx.fillStyle=pal.mul;
+   ctx.fillRect(st.bx-st.brx,st.by-st.bry,st.brx*2,st.bry*2);
+   ctx.restore();
+   // 원형 광장 동그라미 테두리
+   ctx.save();
+   ctx.beginPath();ctx.ellipse(st.cx,st.cy,st.rx,st.ry,0,0,Math.PI*2);
+   ctx.strokeStyle='rgba(8,12,20,.78)';ctx.lineWidth=7;ctx.stroke();
+   ctx.strokeStyle=pal.ring;ctx.lineWidth=4;ctx.stroke();
+   ctx.strokeStyle=pal.hi;ctx.lineWidth=1.3;ctx.stroke();
+   ctx.restore();
   });
  }
  dst.clearRect(0,0,W,H);dst.drawImage(compCv,0,0);
 }
 
+// ── 지도 16:9 자동 맞춤 (창을 열어도 절대 가리지 않음) ──
+let _ro=null;
+function fitMapBox(){
+ const st=$('mapStage'),box=$('mapBox');if(!st||!box)return;
+ const aw=Math.max(120,st.clientWidth-12),ah=Math.max(80,st.clientHeight-12);
+ let mw=aw,mh=aw*9/16;
+ if(mh>ah){mh=ah;mw=ah*16/9}
+ box.style.width=Math.floor(mw)+'px';
+ box.style.height=Math.floor(mh)+'px';
+}
+window.addEventListener('resize',fitMapBox);
+
+// ── 병력 입력 제어 (부분 DOM 갱신으로 깜빡임 0%) ──
 const domOf=t=>K.reduce((b,k)=>t[k]>t[b]?k:b,K[0]);
 const countersFor=dom=>WK.filter(([,y])=>y===dom).sort((a,b)=>b[2]-a[2]).map(([x])=>UN[x].n);
 
 function sortiePrevHTML(){
- const p=S.pd,T=S.nd;
- const n=tot(S.so);
+ const p=S.pd,T=S.nd,n=tot(S.so);
  const cost=S.tg?atkCost(n,S.tg[0]==='@'?S.tg.slice(1):S.tg):Math.floor(n*AF);
  const lowFood=cost>p.food;
  if(!S.tg){
@@ -2013,19 +2413,19 @@ function sortiePrevHTML(){
  const barCol=wpv>=65?'#22c55e':wpv>=45?'#f59e0b':'#ef4444';
  const cA=n?cb(S.so,tt):1,cB=n?cb(tt,S.so):1;
  const advTx=n?(cA>cB*1.04?'<span class="text-emerald-400">▲ 상성 유리</span>':cB>cA*1.04?'<span class="text-red-400">▼ 상성 불리</span>':'<span class="text-stone-400">● 상성 호각</span>'):'';
- return `<div class="bg-stone-950/95 border border-stone-700/90 rounded-xl p-3">
+ return `<div class="bg-stone-950/95 border border-stone-700/90 rounded-xl p-2.5">
   <div class="flex justify-between items-baseline mb-1">
    <span class="text-xs text-stone-400">예상 승률 ${advTx}</span>
    <span class="text-2xl font-black" style="color:${barCol}">${wpv}%</span>
   </div>
-  <div class="h-2.5 bg-red-950 rounded-full overflow-hidden border border-stone-700">
+  <div class="h-2 bg-red-950 rounded-full overflow-hidden border border-stone-700">
    <div class="h-full transition-all duration-150" style="width:${wpv}%;background:linear-gradient(90deg,${barCol},#60a5fa)"></div>
   </div>
   <div class="flex justify-between text-[11px] text-stone-400 mt-1.5">
    <span>아군 공격 <b class="text-sky-300">${fmt(a)}</b></span>
    <span>적 방어 <b class="text-red-300">${fmt(d)}</b></span>
   </div>
-  <div class="flex justify-between items-center text-xs mt-2 pt-2 border-t border-stone-800">
+  <div class="flex justify-between items-center text-xs mt-1.5 pt-1.5 border-t border-stone-800">
    <span class="text-stone-400">출진 <b class="text-stone-100">${fmt(n)}명</b></span>
    <span class="${lowFood?'text-red-400 font-bold':'text-amber-300'}">필요 군량 ${fmt(cost)} <span class="text-stone-500 font-normal">/ 보유 ${fmt(p.food)}</span></span>
   </div>
@@ -2038,60 +2438,81 @@ function defendPrevHTML(){
  const wp=n?100-winP(e.from,e.t,S.pc,S.dc,null,1,mor()):0;
  return `<div class="text-stone-400">군량 소모 <b class="${cost>p.food?'text-red-400':'text-amber-300'}">${fmt(cost)}</b> (출격 ${fmt(n)}명)</div><div class="text-sm font-bold text-blue-400">내 방어력 ${fmt(dc)}</div><div class="text-xs text-amber-300">수성 성공 확률 ${wp}%</div>`;
 }
+function syncTroopUI(key){
+ K.forEach(k=>{const el=$('in_'+key+'_'+k);if(el)el.value=S[key][k]||0});
+ if(key==='so'){const bx=$('so_prev');if(bx)bx.innerHTML=sortiePrevHTML()}
+ else if(key==='dr'){const bx=$('dr_cost');if(bx)bx.textContent=fmt(draftCost())}
+ else if(key==='dc'){const bx=$('dc_prev');if(bx)bx.innerHTML=defendPrevHTML()}
+}
+function syncGarUI(){
+ if(!S||!S.gs||!S.sh[S.gs])return;
+ const g=S.sh[S.gs].t,p=S.pd.t;
+ K.forEach(k=>{
+  const el=$('in_gar_'+k);if(el){el.value=g[k]||0;el.max=p[k]+g[k]}
+  const sb=$('gar_sub_'+k);if(sb)sb.textContent='본국 '+fmt(p[k])+' / 수비 '+fmt(g[k]);
+ });
+ const tt=$('gar_tot');if(tt)tt.textContent=fmt(tot(g));
+ const svg=$('mapSvg');if(svg){const ns=buildMapSVG();if(ns!==LAST_SVG){LAST_SVG=ns;svg.innerHTML=ns}}
+}
 
-window.clr=function(key){S[key]=z();R()};
+// mod / all / clr / gmod / gall: 전체 R() 대신 입력값과 요약만 즉시 갱신 (깜빡임 방지!)
+mod=function(key,k,a){
+ let v=Math.max(0,(S[key][k]||0)+a);
+ if(key!=='dr'&&v>S.pd.t[k])v=S.pd.t[k];
+ S[key][k]=v;syncTroopUI(key);
+};
+all=function(key){S[key]={...S.pd.t};syncTroopUI(key)};
+window.clr=function(key){S[key]=z();syncTroopUI(key)};
+gmod=function(k,a){
+ const g=S.sh[S.gs].t,p=S.pd.t;
+ a=a>0?Math.min(a,p[k]):-Math.min(-a,g[k]);
+ g[k]+=a;p[k]-=a;syncGarUI();
+};
+gall=function(f){
+ const g=S.sh[S.gs].t,p=S.pd.t;
+ K.forEach(k=>{if(f){g[k]+=p[k];p[k]=0}else{p[k]+=g[k];g[k]=0}});
+ syncGarUI();
+};
 window.setNum=function(key,k,el){
  let raw=String(el.value||'').replace(/[^0-9]/g,'');
  let v=raw===''?0:parseInt(raw,10);
  if(isNaN(v)||v<0)v=0;
- if(key==='so'||key==='dc')v=Math.min(v,S.pd.t[k]);
- else v=Math.min(v,999999);
- S[key][k]=v;
- if(raw!==''&&String(v)!==raw)el.value=v;
+ if(key==='so'||key==='dc')v=Math.min(v,S.pd.t[k]);else v=Math.min(v,999999);
+ S[key][k]=v;if(raw!==''&&String(v)!==raw)el.value=v;
  if(key==='so'){const bx=$('so_prev');if(bx)bx.innerHTML=sortiePrevHTML()}
  else if(key==='dr'){const bx=$('dr_cost');if(bx)bx.textContent=fmt(draftCost())}
  else if(key==='dc'){const bx=$('dc_prev');if(bx)bx.innerHTML=defendPrevHTML()}
 };
-window.fixNum=function(key,k,el){
- el.value=S[key][k]||0;
- if(key==='so'){const bx=$('so_prev');if(bx)bx.innerHTML=sortiePrevHTML()}
- else if(key==='dr'){const bx=$('dr_cost');if(bx)bx.textContent=fmt(draftCost())}
- else if(key==='dc'){const bx=$('dc_prev');if(bx)bx.innerHTML=defendPrevHTML()}
-};
+window.fixNum=function(key,k,el){el.value=S[key][k]||0;syncTroopUI(key)};
 window.setGarNum=function(k,el){
  if(!S||!S.gs||!S.sh[S.gs])return;
  const g=S.sh[S.gs].t,p=S.pd.t,mx=g[k]+p[k];
  let raw=String(el.value||'').replace(/[^0-9]/g,'');
- let v=raw===''?0:parseInt(raw,10);
- if(isNaN(v)||v<0)v=0;
- v=Math.min(v,mx);
- const diff=v-g[k];g[k]+=diff;p[k]-=diff;
+ let v=raw===''?0:parseInt(raw,10);if(isNaN(v)||v<0)v=0;
+ v=Math.min(v,mx);const diff=v-g[k];g[k]+=diff;p[k]-=diff;
  if(raw!==''&&String(v)!==raw)el.value=v;
- const sb=$('gar_sub_'+k);if(sb)sb.textContent='본국 '+fmt(p[k])+' / 수비 '+fmt(g[k]);
- const tt=$('gar_tot');if(tt)tt.textContent=fmt(tot(g));
+ syncGarUI();
 };
-window.fixGarNum=function(k,el){
- if(!S||!S.gs||!S.sh[S.gs])return;
- el.value=S.sh[S.gs].t[k]||0;R();
-};
+window.fixGarNum=function(k,el){if(S&&S.gs&&S.sh[S.gs]){el.value=S.sh[S.gs].t[k]||0;syncGarUI()}};
 
 function rows2(key,lim,cost){
  return K.map(k=>{
   const mx=lim?lim[k]:999999;
   return `<div class="flex items-center justify-between gap-1.5 bg-stone-900/90 border border-stone-800 px-2.5 py-1.5 rounded-lg text-sm">
-   <div class="min-w-[74px]">
+   <div class="min-w-[70px]">
     <div class="font-bold text-stone-100 leading-tight">${UN[k].n}${cost?` <span class="text-[11px] text-amber-400 font-semibold">${UN[k].c}금</span>`:''}</div>
     ${lim?`<div class="text-[10px] text-stone-400">보유 ${fmt(lim[k])}</div>`:`<div class="text-[10px] text-stone-500">공${UN[k].a} 방${UN[k].d}</div>`}
    </div>
    <div class="flex items-center gap-1">
     <button type="button" onclick="mod('${key}','${k}',-500)" class="px-2 py-1 bg-stone-800 hover:bg-stone-700 border border-stone-700 rounded text-xs font-bold text-stone-200">-500</button>
-    <input type="number" inputmode="numeric" min="0" max="${mx}" value="${S[key][k]||0}" onfocus="this.select()" oninput="setNum('${key}','${k}',this)" onchange="fixNum('${key}','${k}',this)" class="trp-in w-16 sm:w-20 text-center bg-stone-950 border border-stone-600 focus:border-amber-400 rounded px-1 py-1 text-xs sm:text-sm font-black text-amber-200 outline-none">
+    <input id="in_${key}_${k}" type="number" inputmode="numeric" min="0" max="${mx}" value="${S[key][k]||0}" onfocus="this.select()" oninput="setNum('${key}','${k}',this)" onchange="fixNum('${key}','${k}',this)" class="trp-in w-16 sm:w-[74px] text-center bg-stone-950 border border-stone-600 focus:border-amber-400 rounded px-1 py-1 text-xs sm:text-sm font-black text-amber-200 outline-none">
     <button type="button" onclick="mod('${key}','${k}',500)" class="px-2 py-1 bg-stone-800 hover:bg-stone-700 border border-stone-700 rounded text-xs font-bold text-stone-200">+500</button>
    </div>
   </div>`;
  }).join('');
 }
 
+// ── 패널 열기·닫기 & 지도 클릭 ──
 window.openPnl=function(p){
  if(S.hold&&p!=='gar'){S.m=HM;R();return}
  S.pnl=(S.pnl===p&&!S.hold)?'':p;
@@ -2107,14 +2528,13 @@ window._mapSelect=function(ms){
  if(!ms){S.pnl='';R();return}
  if(ms[0]==='@'){
   const c=ms.slice(1);
-  if(c===S.pc){S.pnl='home'}
-  else if(!S.nd[c].alive){S.pnl='home'}
-  else if(S.al[S.pc]===c){S.pnl='dip'}
+  if(c===S.pc||!S.nd[c].alive)S.pnl='home';
+  else if(S.al[S.pc]===c)S.pnl='dip';
   else{S.tg='@'+c;S.pnl='sortie'}
  }else if(S.sh[ms]){
   const o=S.sh[ms].owner;
   if(o===S.pc){S.gs=ms;S.pnl='gar'}
-  else if(o&&S.al[S.pc]===o){S.pnl='dip'}
+  else if(o&&S.al[S.pc]===o)S.pnl='dip';
   else{S.tg=ms;S.pnl='sortie'}
  }
  R();
@@ -2134,8 +2554,8 @@ window._stratClick=function(ev){
   const b=MCAP[c];
   if(((x-b.cx)/(b.rx*1.1))**2+((y-b.cy)/(b.ry*1.5))**2<=1||Math.hypot(x-b.bx,y-b.by)<b.brx*.9){_mapSelect('@'+c);return}
  }
- const G=initGrid(),TC=computeTerritory();
- const gx=Math.min(GW-1,Math.max(0,Math.floor(x/5))),gy=Math.min(GH-1,Math.max(0,Math.floor(y/5)));
+ const TC=computeTerritory();
+ const gx=Math.min(GW-1,Math.max(0,Math.floor(x/SX))),gy=Math.min(GH-1,Math.max(0,Math.floor(y/SY)));
  const ci=TC.cur[gy*GW+gx];
  if(ci>=0&&CN[ci])_mapSelect('@'+CN[ci]);
  else closePnl();
@@ -2144,6 +2564,7 @@ document.addEventListener('keydown',e=>{
  if(e.key==='Escape'&&S&&S.pnl&&!S.hold&&!S.ev&&!S.cfg&&!S.trp&&!(S.bq&&S.bq.length))closePnl();
 });
 
+// ── SVG 오버레이 ──
 function flagSvg(x,y,col){
  return `<g transform="translate(${x},${y})" pointer-events="none"><line x1="0" y1="0" x2="0" y2="-28" stroke="#f8fafc" stroke-width="2.2"/><path d="M0,-28h22l-5,6.5l5,6.5h-22z" fill="${col}" stroke="#090d14" stroke-width="1"><animate attributeName="d" dur="1.5s" repeatCount="indefinite" values="M0,-28h22l-5,6.5l5,6.5h-22z;M0,-28h19l-3.5,6.5l3.5,6.5h-19z;M0,-28h22l-5,6.5l5,6.5h-22z"/></path></g>`;
 }
@@ -2179,8 +2600,8 @@ function buildMapSVG(){
   const mx=(sx+ex)/2+dy*.15,my=(sy+ey)/2-dx*.15,d=`M${sx},${sy}Q${mx},${my} ${ex},${ey}`;
   const mid='st_arr'+i;
   g+=`<defs><marker id="${mid}" viewBox="0 0 12 12" refX="7" refY="6" markerWidth="7" markerHeight="7" orient="auto"><path d="M1,1L11,6L1,11L3.5,6Z" fill="${col}" stroke="#0b0e13" stroke-width=".9"/></marker></defs>`;
-  g+=`<path d="${d}" stroke="#0b0e13" stroke-width="10" fill="none" opacity=".4" stroke-linecap="round" pointer-events="none"/>`;
-  g+=`<path d="${d}" stroke="${col}" stroke-width="6.5" fill="none" opacity=".5" stroke-linecap="round" marker-end="url(#${mid})" pointer-events="none"/>`;
+  g+=`<path d="${d}" stroke="#0b0e13" stroke-width="10" fill="none" opacity=".38" stroke-linecap="round" pointer-events="none"/>`;
+  g+=`<path d="${d}" stroke="${col}" stroke-width="6" fill="none" opacity=".52" stroke-linecap="round" marker-end="url(#${mid})" pointer-events="none"/>`;
   g+=`<path d="${d}" stroke="#fff" stroke-width="1.8" stroke-dasharray="6 10" fill="none" opacity=".8" pointer-events="none"><animate attributeName="stroke-dashoffset" from="32" to="0" dur="1.1s" repeatCount="indefinite"/></path>`;
  });
 
@@ -2192,14 +2613,14 @@ function buildMapSVG(){
    const mx=(sx+ex)/2+dy*.12,my=(sy+ey)/2-dx*.12,d=`M${sx},${sy}Q${mx},${my} ${ex},${ey}`;
    g+=`<defs><marker id="atk_prev_arr" viewBox="0 0 12 12" refX="7" refY="6" markerWidth="8" markerHeight="8" orient="auto"><path d="M1,1L11,6L1,11L3.5,6Z" fill="#ef4444" stroke="#fff" stroke-width=".9"/></marker></defs>`;
    g+=`<path d="${d}" stroke="#000" stroke-width="12" fill="none" opacity=".5" stroke-linecap="round" pointer-events="none"/>`;
-   g+=`<path d="${d}" stroke="#ef4444" stroke-width="7.5" fill="none" opacity=".85" stroke-linecap="round" marker-end="url(#atk_prev_arr)" pointer-events="none"/>`;
+   g+=`<path d="${d}" stroke="#ef4444" stroke-width="7.5" fill="none" opacity=".88" stroke-linecap="round" marker-end="url(#atk_prev_arr)" pointer-events="none"/>`;
    g+=`<path d="${d}" stroke="#fef08a" stroke-width="2.5" stroke-dasharray="8 10" fill="none" pointer-events="none"><animate attributeName="stroke-dashoffset" from="36" to="0" dur=".8s" repeatCount="indefinite"/></path>`;
   }
  }
 
  CN.forEach(c=>{
   const b=MCAP[c],isMe=c===S.pc,al=isMe||S.nd[c].alive,d=isMe?S.pd:S.nd[c],sel=S.ms==='@'+c;
-  const gi=Math.floor(b.cy/5)*GW+Math.floor(b.cx/5),nowIdx=TC.cur[gi],nowOwner=nowIdx>=0?CN[nowIdx]:c;
+  const gi=Math.min(GH-1,Math.floor(b.cy/SY))*GW+Math.min(GW-1,Math.floor(b.cx/SX)),nowIdx=TC.cur[gi],nowOwner=nowIdx>=0?CN[nowIdx]:c;
   const col=PAL[nowOwner].hx;
   const isAlly=!isMe&&al&&S.al[S.pc]===c;
   const risk=!isMe&&al&&!isAlly?Math.round(invChance(c)*100):0;
@@ -2224,6 +2645,7 @@ function buildMapSVG(){
  return g;
 }
 
+// ── 우측 작전 패널 HTML (fadein 제거로 깜빡임 없음) ──
 function rightPanelHTML(){
  const pnl=S.pnl;if(!pnl)return '';
  const p=S.pd,T=S.nd,me=CO[S.pc];
@@ -2237,17 +2659,17 @@ function rightPanelHTML(){
   title='⚔ 출진 작전 통제';
   sub=nm?('목표: '+nm+(isN?' 본성':(ow?' ('+ow+' 소유)':' (중립 거점)'))):'공격 목표를 선택하세요';
   const opts=`<optgroup label="[상대 본성]">${alive().filter(n=>S.al[S.pc]!==n).map(n=>`<option value="@${n}" ${S.tg==='@'+n?'selected':''}>${n} (병력 ${fmt(tot(T[n].t))})</option>`).join('')}</optgroup><optgroup label="[전략 거점]">${Object.keys(SH).filter(h=>S.sh[h].owner!==S.pc&&(!S.sh[h].owner||S.al[S.pc]!==S.sh[h].owner)).map(h=>{const o=S.sh[h].owner;return `<option value="${h}" ${S.tg===h?'selected':''}>${h} (${o?o:'중립'} · ${fmt(tot(S.sh[h].t))}명)</option>`}).join('')}</optgroup>`;
-  const tgtBox=nm?`<div class="bg-stone-950/80 border border-stone-800 rounded-lg p-2.5 text-xs mb-2.5">
+  const tgtBox=nm?`<div class="bg-stone-950/80 border border-stone-800 rounded-lg p-2.5 text-xs mb-2">
    <div class="flex justify-between items-center mb-1"><b class="text-amber-300">${nm} 수비 전력</b><span class="text-stone-400">총 ${fmt(tot(tt))}명</span></div>
    <div class="text-[11px] text-stone-300">${tl(tt)}</div>
    ${ctrs.length?`<div class="text-[11px] text-emerald-300 mt-1">💡 유리한 병종: <b>${ctrs.join(' · ')}</b></div>`:''}
    ${!isN?`<div class="text-[11px] text-amber-200/90 mt-1 pt-1 border-t border-stone-800 whitespace-pre-line">${SH[nm].desc}</div>`:''}
   </div>`:'';
-  body=`<select class="w-full mb-2.5 text-xs sm:text-sm bg-stone-950 border border-stone-600 rounded-lg px-2.5 py-2" onchange="S.tg=this.value;S.ms=this.value;R()"><option value="">-- 공격 목표 선택 --</option>${opts}</select>
+  body=`<select class="w-full mb-2 text-xs sm:text-sm bg-stone-950 border border-stone-600 rounded-lg px-2.5 py-2" onchange="S.tg=this.value;S.ms=this.value;R()"><option value="">-- 공격 목표 선택 --</option>${opts}</select>
   ${tgtBox}
-  <div id="so_prev" class="mb-2.5">${sortiePrevHTML()}</div>
+  <div id="so_prev" class="mb-2">${sortiePrevHTML()}</div>
   <div class="flex justify-between items-center mb-1.5">
-   <span class="text-xs font-bold text-stone-300">출진 병력 편성 <span class="text-stone-500 font-normal">(직접 입력 또는 ±500)</span></span>
+   <span class="text-xs font-bold text-stone-300">출진 병력 편성 <span class="text-stone-500 font-normal">(직접 입력 / ±500)</span></span>
    <button type="button" onclick="clr('so')" class="text-[11px] px-2 py-0.5 bg-stone-800 hover:bg-stone-700 rounded text-stone-300">초기화</button>
   </div>
   <div class="space-y-1.5 mb-2.5">${rows2('so',p.t,false)}</div>
@@ -2315,7 +2737,7 @@ function rightPanelHTML(){
    const g=S.sh[S.gs].t;
    body=`${S.hold?'<div class="bg-amber-900/50 border border-amber-500 p-2.5 rounded-lg text-xs text-amber-100 mb-2.5 font-bold">🚩 거점을 점령했습니다! 수비병을 배치하고 아래 [배치 완료]를 누르세요.</div>':''}
    <select class="w-full mb-2 text-xs sm:text-sm bg-stone-950 border border-stone-600 rounded-lg px-2.5 py-2" onchange="S.gs=this.value;S.ms=this.value;R()">${hs.map(h=>`<option value="${h}" ${h===S.gs?'selected':''}>${h} (수비병 ${fmt(tot(S.sh[h].t))}명)</option>`).join('')}</select>
-   <div class="text-[11px] text-amber-200/90 bg-stone-950/80 border border-stone-800 rounded-lg p-2 mb-2.5 whitespace-pre-line">${SH[S.gs].desc}\n현재 수비 총원: <b id="gar_tot">${fmt(tot(g))}</b>명</div>
+   <div class="text-[11px] text-amber-200/90 bg-stone-950/80 border border-stone-800 rounded-lg p-2 mb-2 whitespace-pre-line">${SH[S.gs].desc}\n현재 수비 총원: <b id="gar_tot">${fmt(tot(g))}</b>명</div>
    <div class="space-y-1.5 mb-2.5">${K.map(k=>`<div class="flex items-center justify-between gap-1.5 bg-stone-900/90 border border-stone-800 px-2.5 py-1.5 rounded-lg text-sm">
     <div class="min-w-[82px]">
      <div class="font-bold text-stone-100 leading-tight">${UN[k].n}</div>
@@ -2323,7 +2745,7 @@ function rightPanelHTML(){
     </div>
     <div class="flex items-center gap-1">
      <button type="button" onclick="gmod('${k}',-500)" class="px-2 py-1 bg-stone-800 hover:bg-stone-700 border border-stone-700 rounded text-xs font-bold">-500</button>
-     <input type="number" inputmode="numeric" min="0" max="${p.t[k]+g[k]}" value="${g[k]||0}" onfocus="this.select()" oninput="setGarNum('${k}',this)" onchange="fixGarNum('${k}',this)" class="trp-in w-16 text-center bg-stone-950 border border-stone-600 focus:border-amber-400 rounded px-1 py-1 text-xs font-black text-amber-200 outline-none">
+     <input id="in_gar_${k}" type="number" inputmode="numeric" min="0" max="${p.t[k]+g[k]}" value="${g[k]||0}" onfocus="this.select()" oninput="setGarNum('${k}',this)" onchange="fixGarNum('${k}',this)" class="trp-in w-16 text-center bg-stone-950 border border-stone-600 focus:border-amber-400 rounded px-1 py-1 text-xs font-black text-amber-200 outline-none">
      <button type="button" onclick="gmod('${k}',500)" class="px-2 py-1 bg-stone-800 hover:bg-stone-700 border border-stone-700 rounded text-xs font-bold">+500</button>
     </div>
    </div>`).join('')}</div>
@@ -2365,40 +2787,118 @@ function rightPanelHTML(){
   </div>`).join('')}</div>`;
  }
 
- return `<div class="fixed z-30 right-2 sm:right-3 top-[64px] bottom-[76px] w-[calc(100vw-16px)] sm:w-[375px] bg-[#12161e]/95 backdrop-blur-md border border-amber-600/60 rounded-2xl shadow-2xl flex flex-col overflow-hidden fadein">
+ return `<div class="h-full bg-[#12161e] border border-amber-600/60 rounded-2xl shadow-2xl flex flex-col overflow-hidden">
   <div class="flex justify-between items-center px-3.5 py-2.5 bg-stone-950/90 border-b border-stone-800 shrink-0">
    <div class="min-w-0"><div class="font-black text-amber-300 text-sm sm:text-base truncate">${title}</div><div class="text-[11px] text-stone-400 truncate">${sub}</div></div>
    ${S.hold?'':`<button onclick="closePnl()" class="px-2.5 py-1 bg-stone-800 hover:bg-stone-700 rounded-lg text-xs font-bold text-stone-200 shrink-0">✕</button>`}
   </div>
-  <div class="p-3 overflow-y-auto flex-1">${body}${S.m&&!S.ev?`<p class="text-red-400 text-xs font-bold mt-2.5 bg-red-950/50 border border-red-800 p-2 rounded-lg">${S.m}</p>`:''}</div>
+  <div id="sideScroll" class="p-3 overflow-y-auto flex-1">${body}${S.m&&!S.ev?`<p class="text-red-400 text-xs font-bold mt-2.5 bg-red-950/50 border border-red-800 p-2 rounded-lg">${S.m}</p>`:''}</div>
  </div>`;
 }
 
 const _origCfg=cfgHTML;
 cfgHTML=function(){
- const rawMode=!!S.mRaw,vivid=S.mViv!==false;
+ const rawMode=!!S.mRaw;
  return _origCfg().replace(
   '</div><details',
-  `</div><div class="bg-stone-950/80 border border-stone-800 rounded-lg p-3 mb-4 space-y-2"><div class="text-xs font-bold text-amber-400">🗺 전략 지도 표시 설정</div><div class="grid grid-cols-2 gap-2 text-xs"><button onclick="S.mRaw=!S.mRaw;R()" class="py-1.5 px-2 bg-stone-800 hover:bg-stone-700 rounded">${rawMode?'원본 지도로 보기 중':'점령 영역 표시 중'}</button><button onclick="S.mViv=!(S.mViv!==false);R()" class="py-1.5 px-2 bg-stone-800 hover:bg-stone-700 rounded">${vivid?'점령색: 선명':'점령색: 은은'}</button></div><label class="block w-full text-center py-1.5 bg-sky-900/70 hover:bg-sky-800 border border-sky-600 rounded text-xs font-bold text-sky-100 cursor-pointer">🖼 지도 이미지 파일 직접 선택<input type="file" accept="image/*" class="hidden" onchange="_pickMapFile(this)"></label></div><details`
+  `</div><div class="bg-stone-950/80 border border-stone-800 rounded-lg p-3 mb-4 space-y-2"><div class="text-xs font-bold text-amber-400">🗺 전략 지도 표시 설정</div><div class="grid grid-cols-2 gap-2 text-xs"><button onclick="S.mRaw=!S.mRaw;R()" class="py-1.5 px-2 bg-stone-800 hover:bg-stone-700 rounded">${rawMode?'원본 지도 보기 중':'점령 지형 표시 중'}</button><label class="text-center py-1.5 px-2 bg-sky-900/70 hover:bg-sky-800 border border-sky-600 rounded font-bold text-sky-100 cursor-pointer">🖼 지도 이미지 변경<input type="file" accept="image/*" class="hidden" onchange="_pickMapFile(this)"></label></div></div><details`
  );
 };
 
+// ── 영속 셸 렌더링 R() (지도·패널 깜빡임 완전 제거 + 창 열릴 때 지도 자동 축소) ──
+let LAST_HUD='',LAST_WARN='',LAST_SVG='',LAST_SIDE='',LAST_DOCK='',LAST_MOD='',LAST_PNL='';
 const _origR=R;
 R=function(){
- if(!S||(S.sv!==undefined&&S.sv<storyOf(S.pc).length))return _origR();
+ if(!S||(S.sv!==undefined&&S.sv<storyOf(S.pc).length)){
+  LAST_HUD=LAST_WARN=LAST_SVG=LAST_SIDE=LAST_DOCK=LAST_MOD=LAST_PNL='';
+  if(_ro){_ro.disconnect();_ro=null}
+  return _origR();
+ }
  if(S.hold){S.pnl='gar';S.ms=S.gs}
  const root=$('r'),p=S.pd,T=S.nd;
  const upk=Math.floor((tot(p.t)+gar(S.pc)*.5)*UPK),netUpk=Math.max(0,upk-700*S.inv.farm-(hasSh('서라 대곡창')?2000:0));
  const fc=netUpk?Math.floor(p.food/netUpk):99,low=fc<3,lowM=p.min<=30;
  const totL=CN.reduce((s,c)=>s+(c===S.pc?p.land:(T[c].alive?T[c].land:0)),0)||1;
  const pctOf=c=>{const l=c===S.pc?p.land:(T[c].alive?T[c].land:0);return Math.max(0,l/totL*100)};
- const myPct=Math.round(pctOf(S.pc));
- const seas=(S.turn-1)%4;
+ const myPct=Math.round(pctOf(S.pc)),seas=(S.turn-1)%4;
 
- const ev=S.ev?`<div class="fixed inset-0 bg-black/90 flex items-center justify-center z-50 p-3 overflow-y-auto"><div class="bg-stone-900 border-2 border-red-700 p-5 rounded-2xl w-full max-w-lg my-auto"><h2 class="text-2xl text-red-500 font-bold text-center mb-1">긴급 전갈: 적군 침공!</h2><p class="text-center text-stone-300 mb-3"><b class="${CO[S.ev.from].cl}">${S.ev.from}</b>(대장군 ${CO[S.ev.from].gen})의 대군이 본성 앞까지 진군했습니다.</p><div class="bg-stone-950 p-3 rounded mb-3 border border-red-900/50 text-sm flex justify-between"><div><div class="text-red-400 font-bold mb-1">[적군 부대]</div>${tl(S.ev.t)}</div><div class="text-right"><div class="text-xs text-stone-500">적 공격력</div><div class="text-xl text-red-500 font-black">${fmt(calc(S.ev.from,S.ev.t,false,null)*cb(S.ev.t,S.dc))}</div></div></div><h3 class="font-bold text-blue-400 mb-2 flex justify-between text-sm"><span>방어군 편성 (직접 입력 / ±500)</span><span class="text-xs text-stone-400">보유 군량 ${fmt(p.food)}</span></h3><div class="space-y-1.5 mb-3">${rows2('dc',p.t,false)}</div><div class="flex justify-between items-center mb-3 bg-stone-950 p-2.5 rounded-lg"><div class="flex gap-1.5"><button type="button" onclick="all('dc')" class="text-xs bg-stone-700 px-3 py-2 rounded hover:bg-stone-600 font-bold">전원 방어</button><button type="button" onclick="clr('dc')" class="text-xs bg-stone-800 px-2.5 py-2 rounded hover:bg-stone-700">0명</button></div><div id="dc_prev" class="text-right text-xs">${defendPrevHTML()}</div></div>${S.m?`<p class="text-red-400 text-sm mb-2">${S.m}</p>`:''}<button onclick="defend()" class="w-full py-3 bg-red-800 hover:bg-red-700 font-black rounded-lg text-lg">성문 사수 명령!</button><button onclick="S.dc=z();defend()" class="w-full mt-2 py-2 bg-stone-700 hover:bg-stone-600 rounded text-sm">방어 포기 (병력 투입 없이 패배 수용)</button></div></div>`:'';
+ // 1) 영속 레이아웃 뼈대가 없으면 단 1회만 생성
+ let fresh=false;
+ if(!$('gameShell')){
+  fresh=true;
+  LAST_HUD=LAST_WARN=LAST_SVG=LAST_SIDE=LAST_DOCK=LAST_MOD=LAST_PNL='';
+  root.innerHTML=`
+  <div id="gameShell" class="fixed inset-0 bg-[#070b11] flex flex-col overflow-hidden select-none">
+   <div id="topHud" class="shrink-0 z-30 px-2 sm:px-3 pt-1.5 pb-1"></div>
+   <div id="warnBar" class="shrink-0 z-30 px-2"></div>
+   <div id="mainArea" class="flex-1 min-h-0 flex flex-col md:flex-row overflow-hidden">
+    <div id="mapStage" class="flex-1 min-w-0 min-h-0 flex items-center justify-center p-1.5 sm:p-2 overflow-hidden">
+     <div id="mapBox" class="relative shadow-2xl rounded-xl overflow-hidden border border-stone-700/70 bg-[#0a1019]">
+      <canvas id="mapCv" width="1200" height="675" class="w-full h-full block"></canvas>
+      <svg id="mapSvg" onclick="_stratClick(event)" viewBox="0 0 1200 675" class="absolute inset-0 w-full h-full"></svg>
+     </div>
+    </div>
+    <div id="sideWrap" class="hidden shrink-0 z-20 md:h-full md:w-[355px] lg:w-[385px] max-md:h-[48%] max-md:w-full p-1.5 sm:p-2 md:pl-0"></div>
+   </div>
+   <div id="dockBar" class="shrink-0 z-30 px-2 pb-1.5 pt-1 flex justify-center"></div>
+   <div id="modalLayer"></div>
+  </div>`;
+  if(window.ResizeObserver){
+   if(_ro)_ro.disconnect();
+   _ro=new ResizeObserver(fitMapBox);
+   _ro.observe($('mapStage'));
+  }
+ }
 
- const end=S.end?`<div class="fixed inset-0 bg-black/90 flex items-center justify-center z-[60] p-4"><div class="text-center"><h1 class="text-6xl font-bold mb-4 ${S.end.w?'text-amber-400':'text-red-500'}">${S.end.w?'천하통일':'국가 멸망'}</h1><p class="mb-3 text-stone-300">${S.end.m}</p><div class="text-sm text-stone-400 mb-3">제 ${S.turn} 턴 · 승전 ${S.st.bw} · 패전 ${S.st.bl} · 적 전사 ${fmt(S.st.kl)} · 아군 전사 ${fmt(S.st.ls)} · 영토 ${fmt(S.pd.land)}<br>점수 <b class="text-amber-400">${fmt(S.end.sc)}</b> (최고 ${fmt(S.end.best)}) · 난이도 ${DF[S.df].n}</div>${S.end.ach.length?`<div class="text-amber-300 text-sm mb-5">🏅 ${S.end.ach.join(' · ')}</div>`:'<div class="mb-5"></div>'}<button onclick="S=null;R()" class="px-8 py-3 bg-amber-800 hover:bg-amber-700 rounded">다시 시작</button></div></div>`:'';
+ // 2) 상단 HUD 부분 갱신
+ const hudH=`<div class="max-w-[1440px] mx-auto bg-[#0e131b]/95 border border-amber-700/50 rounded-xl px-3 py-1.5 flex flex-wrap items-center justify-between gap-2 shadow-lg">
+  <div class="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs sm:text-sm font-bold">
+   <button onclick="openPnl('home')" class="flex items-center gap-1.5 pr-2 border-r border-stone-700 hover:opacity-80">
+    <span class="w-2.5 h-2.5 rounded-full" style="background:${PAL[S.pc].hx}"></span>
+    <span class="${CO[S.pc].cl} font-black">${S.pc}</span>
+   </button>
+   <span class="text-amber-300">💰 ${fmt(p.gold)}</span>
+   <span class="${low?'text-red-400 animate-pulse':'text-emerald-400'}">🌾 ${fmt(p.food)} <span class="text-[11px] font-normal text-stone-400">(${fc>=99?'충분':fc+'턴'})</span></span>
+   <span class="${lowM?'text-red-400 animate-pulse':'text-sky-400'}">👥 ${p.min}</span>
+   <div class="hidden sm:flex items-center gap-2">
+    <div class="relative w-36 md:w-48 h-3 bg-stone-900 rounded-full overflow-hidden border border-stone-600 flex" title="천하 영토 점유율 (60% 초과 시 반패권 동맹)">
+     <div style="width:${pctOf('북풍국')}%;background:#3b82f6"></div>
+     <div style="width:${pctOf('서라국')}%;background:#f59e0b"></div>
+     <div style="width:${pctOf('남월국')}%;background:#22c55e"></div>
+     <div class="absolute top-0 bottom-0 left-[60%] w-0.5 bg-red-400 shadow"></div>
+    </div>
+    <span class="text-[11px] text-purple-300">${myPct}%</span>
+   </div>
+   ${S.coalition?'<span class="text-[11px] bg-red-950 border border-red-500 text-red-200 px-2 py-0.5 rounded font-bold animate-pulse">⚔ 반패권 동맹</span>':''}
+  </div>
+  <div class="flex items-center gap-1.5 sm:gap-2">
+   <span class="text-xs sm:text-sm font-black text-amber-400 pr-1">제 ${S.turn} 턴 <span class="hidden md:inline text-[11px] font-normal text-stone-400">· ${SEAS_NM[seas]}</span></span>
+   <button onclick="openGuide(0)" class="px-2.5 py-1 bg-stone-800 hover:bg-stone-700 border border-stone-600 rounded-lg text-xs font-bold" title="게임 가이드">❓</button>
+   <button onclick="S.cfg=1;R()" class="px-2.5 py-1 bg-stone-800 hover:bg-stone-700 border border-stone-600 rounded-lg text-xs font-bold" title="설정 및 저장">⚙️</button>
+  </div>
+ </div>`;
+ if(hudH!==LAST_HUD){LAST_HUD=hudH;$('topHud').innerHTML=hudH}
 
+ const warnH=fc<3?`<div class="max-w-xl mx-auto mb-1 bg-red-950/95 border border-red-500 text-red-100 rounded-lg px-3 py-1 text-center text-xs font-bold shadow">⚠ 군량이 ${fc}턴 안에 바닥납니다! 내정 또는 농업 개발로 대비하세요.</div>`:'';
+ if(warnH!==LAST_WARN){LAST_WARN=warnH;$('warnBar').innerHTML=warnH}
+
+ // 3) 우측 패널 부분 갱신 (스크롤 유지 + 지도 가리지 않도록 자동 축소)
+ const sw=$('sideWrap'),sideH=rightPanelHTML();
+ const pnlChanged=S.pnl!==LAST_PNL;
+ LAST_PNL=S.pnl||'';
+ if(S.pnl){
+  sw.classList.remove('hidden');
+  if(sideH!==LAST_SIDE){
+   const scEl=$('sideScroll'),st=scEl&&!pnlChanged?scEl.scrollTop:0;
+   LAST_SIDE=sideH;sw.innerHTML=sideH;
+   const scNew=$('sideScroll');if(scNew&&st)scNew.scrollTop=st;
+  }
+ }else{
+  sw.classList.add('hidden');
+  if(LAST_SIDE){LAST_SIDE='';sw.innerHTML=''}
+ }
+
+ // 4) 하단 통제 독 부분 갱신
  const dockBtns=[
   ['home','🏯','본국'],
   ['in','📜','내정'],
@@ -2408,59 +2908,23 @@ R=function(){
   ['gar','🏰','주둔'],
   ['log','📖','기록']
  ];
+ const dockH=`<div class="bg-[#0e131b]/95 border border-amber-700/50 rounded-2xl p-1.5 flex items-center gap-1 sm:gap-1.5 shadow-xl overflow-x-auto max-w-full">
+  ${dockBtns.map(([id,ic,lb])=>`<button onclick="openPnl('${id}')" class="px-2.5 sm:px-3.5 py-1.5 rounded-xl flex items-center gap-1 text-xs sm:text-sm font-bold transition shrink-0 ${S.pnl===id?'bg-amber-700 text-white shadow':'text-stone-300 hover:bg-stone-800 hover:text-white'} ${S.hold&&id==='gar'?'ring-2 ring-amber-400 animate-pulse':''}"><span>${ic}</span><span>${lb}</span></button>`).join('')}
+ </div>`;
+ if(dockH!==LAST_DOCK){LAST_DOCK=dockH;$('dockBar').innerHTML=dockH}
 
- root.innerHTML=`
- <div class="fixed inset-0 bg-[#070b11] flex items-center justify-center overflow-hidden select-none">
-  <div class="relative w-full max-w-[177.78vh] aspect-video shadow-2xl">
-   <canvas id="mapCv" width="1200" height="675" class="w-full h-full block"></canvas>
-   <svg onclick="_stratClick(event)" viewBox="0 0 1200 675" class="absolute inset-0 w-full h-full">${buildMapSVG()}</svg>
-  </div>
- </div>
+ // 5) 지도 캔버스 동기 갱신(깜빡임 0%) & SVG 부분 갱신
+ fitMapBox();
+ drawStratMap(fresh);
+ const svgH=buildMapSVG();
+ if(svgH!==LAST_SVG){LAST_SVG=svgH;$('mapSvg').innerHTML=svgH}
 
- <!-- 상단 컴팩트 HUD -->
- <div class="fixed top-0 inset-x-0 z-30 px-2 sm:px-3 pt-2 pointer-events-none">
-  <div class="pointer-events-auto max-w-[1440px] mx-auto bg-[#0e131b]/92 backdrop-blur-md border border-amber-700/50 rounded-xl px-3 py-2 flex flex-wrap items-center justify-between gap-2 shadow-xl">
-   <div class="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs sm:text-sm font-bold">
-    <button onclick="openPnl('home')" class="flex items-center gap-1.5 pr-2 border-r border-stone-700 hover:opacity-80">
-     <span class="w-2.5 h-2.5 rounded-full" style="background:${PAL[S.pc].hx}"></span>
-     <span class="${CO[S.pc].cl} font-black">${S.pc}</span>
-    </button>
-    <span class="text-amber-300">💰 ${fmt(p.gold)}</span>
-    <span class="${low?'text-red-400 animate-pulse':'text-emerald-400'}">🌾 ${fmt(p.food)} <span class="text-[11px] font-normal text-stone-400">(${fc>=99?'충분':fc+'턴'})</span></span>
-    <span class="${lowM?'text-red-400 animate-pulse':'text-sky-400'}">👥 ${p.min}</span>
-    <div class="hidden sm:flex items-center gap-2">
-     <div class="relative w-36 md:w-48 h-3 bg-stone-900 rounded-full overflow-hidden border border-stone-600 flex" title="천하 영토 점유율 (60% 초과 시 반패권 동맹)">
-      <div style="width:${pctOf('북풍국')}%;background:#3b82f6"></div>
-      <div style="width:${pctOf('서라국')}%;background:#f59e0b"></div>
-      <div style="width:${pctOf('남월국')}%;background:#22c55e"></div>
-      <div class="absolute top-0 bottom-0 left-[60%] w-0.5 bg-red-400 shadow"></div>
-     </div>
-     <span class="text-[11px] text-purple-300">${myPct}%</span>
-    </div>
-    ${S.coalition?'<span class="text-[11px] bg-red-950 border border-red-500 text-red-200 px-2 py-0.5 rounded font-bold animate-pulse">⚔ 반패권 동맹</span>':''}
-   </div>
-   <div class="flex items-center gap-1.5 sm:gap-2">
-    <span class="text-xs sm:text-sm font-black text-amber-400 pr-1">제 ${S.turn} 턴 <span class="hidden md:inline text-[11px] font-normal text-stone-400">· ${SEAS_NM[seas]}</span></span>
-    <button onclick="openGuide(0)" class="px-2.5 py-1 bg-stone-800 hover:bg-stone-700 border border-stone-600 rounded-lg text-xs font-bold" title="게임 가이드">❓</button>
-    <button onclick="S.cfg=1;R()" class="px-2.5 py-1 bg-stone-800 hover:bg-stone-700 border border-stone-600 rounded-lg text-xs font-bold" title="설정 및 저장">⚙️</button>
-   </div>
-  </div>
-  ${fc<3?`<div class="pointer-events-auto max-w-xl mx-auto mt-1.5 bg-red-950/95 border border-red-500 text-red-100 rounded-lg px-3 py-1 text-center text-xs font-bold shadow">⚠ 군량이 ${fc}턴 안에 바닥납니다! 내정 또는 농업 개발로 대비하세요.</div>`:''}
- </div>
+ // 6) 모달 레이어 부분 갱신
+ const ev=S.ev?`<div class="fixed inset-0 bg-black/90 flex items-center justify-center z-50 p-3 overflow-y-auto"><div class="bg-stone-900 border-2 border-red-700 p-5 rounded-2xl w-full max-w-lg my-auto"><h2 class="text-2xl text-red-500 font-bold text-center mb-1">긴급 전갈: 적군 침공!</h2><p class="text-center text-stone-300 mb-3"><b class="${CO[S.ev.from].cl}">${S.ev.from}</b>(대장군 ${CO[S.ev.from].gen})의 대군이 본성 앞까지 진군했습니다.</p><div class="bg-stone-950 p-3 rounded mb-3 border border-red-900/50 text-sm flex justify-between"><div><div class="text-red-400 font-bold mb-1">[적군 부대]</div>${tl(S.ev.t)}</div><div class="text-right"><div class="text-xs text-stone-500">적 공격력</div><div class="text-xl text-red-500 font-black">${fmt(calc(S.ev.from,S.ev.t,false,null)*cb(S.ev.t,S.dc))}</div></div></div><h3 class="font-bold text-blue-400 mb-2 flex justify-between text-sm"><span>방어군 편성 (직접 입력 / ±500)</span><span class="text-xs text-stone-400">보유 군량 ${fmt(p.food)}</span></h3><div class="space-y-1.5 mb-3">${rows2('dc',p.t,false)}</div><div class="flex justify-between items-center mb-3 bg-stone-950 p-2.5 rounded-lg"><div class="flex gap-1.5"><button type="button" onclick="all('dc')" class="text-xs bg-stone-700 px-3 py-2 rounded hover:bg-stone-600 font-bold">전원 방어</button><button type="button" onclick="clr('dc')" class="text-xs bg-stone-800 px-2.5 py-2 rounded hover:bg-stone-700">0명</button></div><div id="dc_prev" class="text-right text-xs">${defendPrevHTML()}</div></div>${S.m?`<p class="text-red-400 text-sm mb-2">${S.m}</p>`:''}<button onclick="defend()" class="w-full py-3 bg-red-800 hover:bg-red-700 font-black rounded-lg text-lg">성문 사수 명령!</button><button onclick="S.dc=z();defend()" class="w-full mt-2 py-2 bg-stone-700 hover:bg-stone-600 rounded text-sm">방어 포기 (병력 투입 없이 패배 수용)</button></div></div>`:'';
+ const end=S.end?`<div class="fixed inset-0 bg-black/90 flex items-center justify-center z-[60] p-4"><div class="text-center"><h1 class="text-6xl font-bold mb-4 ${S.end.w?'text-amber-400':'text-red-500'}">${S.end.w?'천하통일':'국가 멸망'}</h1><p class="mb-3 text-stone-300">${S.end.m}</p><div class="text-sm text-stone-400 mb-3">제 ${S.turn} 턴 · 승전 ${S.st.bw} · 패전 ${S.st.bl} · 적 전사 ${fmt(S.st.kl)} · 아군 전사 ${fmt(S.st.ls)} · 영토 ${fmt(S.pd.land)}<br>점수 <b class="text-amber-400">${fmt(S.end.sc)}</b> (최고 ${fmt(S.end.best)}) · 난이도 ${DF[S.df].n}</div>${S.end.ach.length?`<div class="text-amber-300 text-sm mb-5">🏅 ${S.end.ach.join(' · ')}</div>`:'<div class="mb-5"></div>'}<button onclick="S=null;R()" class="px-8 py-3 bg-amber-800 hover:bg-amber-700 rounded">다시 시작</button></div></div>`:'';
+ const modH=ev+dpm()+trpHTML()+(S.cfg?cfgHTML():'')+(S.ds?dsm():'')+end;
+ if(modH!==LAST_MOD){LAST_MOD=modH;$('modalLayer').innerHTML=modH}
 
- <!-- 우측 작전 패널 -->
- ${rightPanelHTML()}
-
- <!-- 하단 중앙 통제 독 -->
- <div class="fixed bottom-0 inset-x-0 z-30 pb-2 px-2 pointer-events-none flex justify-center">
-  <div class="pointer-events-auto bg-[#0e131b]/92 backdrop-blur-md border border-amber-700/50 rounded-2xl p-1.5 flex items-center gap-1 sm:gap-1.5 shadow-2xl overflow-x-auto max-w-full">
-   ${dockBtns.map(([id,ic,lb])=>`<button onclick="openPnl('${id}')" class="px-2.5 sm:px-3.5 py-1.5 rounded-xl flex items-center gap-1 text-xs sm:text-sm font-bold transition shrink-0 ${S.pnl===id?'bg-amber-700 text-white shadow':'text-stone-300 hover:bg-stone-800 hover:text-white'} ${S.hold&&id==='gar'?'ring-2 ring-amber-400 animate-pulse':''}"><span>${ic}</span><span>${lb}</span></button>`).join('')}
-  </div>
- </div>
-
- ${ev}${dpm()}${trpHTML()}${S.cfg?cfgHTML():''}${S.ds?dsm():''}${end}`;
-
- requestAnimationFrame(drawStratMap);
  bvSync();
 };
 
