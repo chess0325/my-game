@@ -1708,290 +1708,505 @@ window.bgmStart=bgmStart;window.bgmStop=bgmStop;
 })();
 </script>
  <script>
-// ═══ 패치 4 : Hearts of Iron IV 스타일 프로빈스 · 전선 · 사단 카운터 작전 지도 ═══
+// ═══ 패치 4 : 일러스트 전략 지도 · 거점(동그라미+건물) 점령색 · 면적 비례 영토 점령색 ═══
 (function(){
-if(typeof mapHTML!=='function'||typeof CAP==='undefined')return;
-const W=800,H=520,N=W*H,CELL=64,GW=Math.ceil(W/CELL),GH=Math.ceil(H/CELL);
-const PAL={
- '북풍국':{hx:'#4a84c2',bd:'#93c5fd',rgb:[66,124,186]},
- '서라국':{hx:'#cfa038',bd:'#fcd34d',rgb:[202,152,50]},
- '남월국':{hx:'#469963',bd:'#86efac',rgb:[60,148,92]}
-};
+if(typeof mapHTML!=='function'||typeof CO==='undefined')return;
+
+const W=1200,H=675,GW=240,GH=135,GN=GW*GH;
+const CN=['북풍국','서라국','남월국'];
+const CI_MAP={'북풍국':0,'서라국':1,'남월국':2};
 const SEAS_NM=['춘계 (봄)','하계 (여름)','추계 (가을)','동계 (겨울)'];
+
+// 국가별 점령 색 팔레트 (hue: 색상 변환, mul: 설원/밝은 영역 곱하기 틴트, ring: 동그라미 테두리)
+const PAL={
+ '북풍국':{hx:'#3b82f6',bd:'#93c5fd',hue:'#2563eb',mul:'#7eb8ff',ring:'#38bdf8',hi:'#dbeafe',rgb:[59,130,246]},
+ '서라국':{hx:'#f59e0b',bd:'#fde68a',hue:'#f59e0b',mul:'#ffd466',ring:'#fbbf24',hi:'#fef9c3',rgb:[245,158,11]},
+ '남월국':{hx:'#22c55e',bd:'#86efac',hue:'#16a34a',mul:'#5be37d',ring:'#22c55e',hi:'#dcfce7',rgb:[34,197,94]}
+};
+
+// 본성 좌표 (동그라미 cx,cy,rx,ry / 건물 bx,by,brx,bry)
+const MCAP={
+ '북풍국':{cx:244,cy:134,rx:68,ry:30,bx:244,by:102,brx:62,bry:54},
+ '서라국':{cx:235,cy:428,rx:74,ry:36,bx:235,by:392,brx:66,bry:62},
+ '남월국':{cx:990,cy:448,rx:76,ry:37,bx:990,by:415,brx:68,bry:56}
+};
+
+// 6대 전략 거점 좌표 (동그라미 + 건물)
+const MSHP={
+ '북방 한철 광산':{cx:601,cy:124,rx:62,ry:26,bx:601,by:104,brx:56,bry:36},
+ '빙하 전초지':{cx:1035,cy:82,rx:44,ry:20,bx:1035,by:58,brx:36,bry:40},
+ '서라 대곡창':{cx:430,cy:296,rx:72,ry:33,bx:430,by:276,brx:64,bry:42},
+ '중원 황금상단':{cx:628,cy:304,rx:70,ry:34,bx:628,by:284,brx:62,bry:42},
+ '동부 용병 주둔지':{cx:892,cy:286,rx:58,ry:27,bx:892,by:268,brx:52,bry:34},
+ '남월 천연 요새':{cx:750,cy:540,rx:64,ry:30,bx:750,by:514,brx:56,bry:46}
+};
+
+// 영토 내 주요 마을·요새·탑 건물 목록 (해당 땅이 점령되면 건물 지붕·외벽 색을 추가로 강하게 변경)
+const BLDGS=[
+ // 북풍국 권역
+ [386,160,34,26,1],[500,178,28,30,1],[878,138,44,32,1],[768,152,24,20,0],[818,178,28,24,0],
+ [452,198,26,22,0],[336,136,24,18,0],[454,142,22,18,0],[836,92,24,18,0],[955,114,24,18,0],
+ [726,204,24,22,0],[532,130,22,22,0],[514,230,22,18,0],
+ // 서라국 권역
+ [190,510,48,30,1],[304,502,58,36,1],[352,360,30,24,0],[392,412,30,24,0],
+ [484,370,30,24,0],[532,470,36,26,0],[326,284,26,20,0],[290,322,26,22,0],
+ // 남월국 권역
+ [1062,194,26,28,1],[814,460,30,26,0],[874,416,28,22,0],[962,368,26,20,0],[1044,582,26,26,0]
+];
+
+// 대륙 해안선 폴리곤 (바다는 점령색이 칠해지지 않도록 마스킹)
+const ISLAND_POLY=[
+ [132,36],[280,16],[470,18],[650,28],[840,24],[980,44],[1076,46],[1092,92],[1082,128],
+ [1088,168],[1126,212],[1176,272],[1186,336],[1194,420],[1192,512],[1152,586],[1062,646],[978,672],
+ [840,674],[640,674],[488,672],[404,658],[310,648],[230,594],[184,562],[108,544],[112,514],
+ [142,476],[72,468],[22,418],[10,340],[8,248],[24,186],[62,148],[68,114],[102,74]
+];
+
+// 초기 국경선 (일러스트의 파랑-노랑/초록 경계 및 노랑-초록 경계)
+const NORTH_LINE=[
+ [0,154],[54,166],[132,202],[214,228],[298,236],[384,222],[478,242],
+ [562,262],[618,274],[654,268],[736,232],[828,218],[916,192],[994,160],[1056,144],[1200,144]
+];
+const SOUTH_LINE=[
+ [626,274],[622,338],[584,404],[532,468],[546,530],[504,598],[452,652],[428,675]
+];
+
+function interpLine(pts,val,byY){
+ for(let i=0;i<pts.length-1;i++){
+  const a=pts[i],b=pts[i+1],v0=byY?a[1]:a[0],v1=byY?b[1]:b[0];
+  if((val>=v0&&val<=v1)||(val>=v1&&val<=v0)){
+   const t=v1===v0?0:(val-v0)/(v1-v0);
+   return (byY?a[0]:a[1])+t*((byY?b[0]:b[1])-(byY?a[0]:a[1]));
+  }
+ }
+ const last=pts[pts.length-1];return byY?last[0]:last[1];
+}
+function inPoly(x,y,poly){
+ let ins=false;
+ for(let i=0,j=poly.length-1;i<poly.length;j=i++){
+  const xi=poly[i][0],yi=poly[i][1],xj=poly[j][0],yj=poly[j][1];
+  if(((yi>y)!==(yj>y))&&(x<(xj-xi)*(y-yi)/(yj-yi)+xi))ins=!ins;
+ }
+ return ins;
+}
 const hs=(x,y)=>{let h=Math.imul(x|0,374761393)^Math.imul(y|0,668265263);h=Math.imul(h^(h>>>13),1274126177);return((h^(h>>>16))>>>0)/4294967295};
-const vn=(x,y)=>{const xi=x|0,yi=y|0,xf=x-xi,yf=y-yi,u=xf*xf*(3-2*xf),v=yf*yf*(3-2*yf);return hs(xi,yi)*(1-u)*(1-v)+hs(xi+1,yi)*u*(1-v)+hs(xi,yi+1)*(1-u)*v+hs(xi+1,yi+1)*u*v};
-const fb=(x,y)=>(vn(x,y)+vn(x*2,y*2)*.5+vn(x*4,y*4)*.25+vn(x*8,y*8)*.125)/1.875;
-const rdg=(x,y)=>{const r1=1-Math.abs(vn(x,y)*2-1),r2=1-Math.abs(vn(x*2.15+5,y*2.15+3)*2-1),r3=1-Math.abs(vn(x*4.3+11,y*4.3+7)*2-1);return r1*r1*.58+r2*r2*.28+r3*r3*.14};
-const bump=(x,y,cx,cy,r,a)=>a*Math.exp(-((x-cx)**2+(y-cy)**2)/(r*r));
-function dist2d(d){
- for(let y=0;y<H;y++)for(let x=0;x<W;x++){const i=y*W+x;let v=d[i];if(!v)continue;if(x>0)v=Math.min(v,d[i-1]+10);if(y>0){v=Math.min(v,d[i-W]+10);if(x>0)v=Math.min(v,d[i-W-1]+14);if(x<W-1)v=Math.min(v,d[i-W+1]+14)}d[i]=v}
- for(let y=H-1;y>=0;y--)for(let x=W-1;x>=0;x--){const i=y*W+x;let v=d[i];if(!v)continue;if(x<W-1)v=Math.min(v,d[i+1]+10);if(y<H-1){v=Math.min(v,d[i+W]+10);if(x<W-1)v=Math.min(v,d[i+W+1]+14);if(x>0)v=Math.min(v,d[i+W-1]+14)}d[i]=v}
+const vn=(x,y)=>{const xi=Math.floor(x),yi=Math.floor(y),xf=x-xi,yf=y-yi,u=xf*xf*(3-2*xf),v=yf*yf*(3-2*yf);return hs(xi,yi)*(1-u)*(1-v)+hs(xi+1,yi)*u*(1-v)+hs(xi,yi+1)*(1-u)*v+hs(xi+1,yi+1)*u*v};
+const fb=(x,y)=>(vn(x,y)+vn(x*2,y*2)*.5+vn(x*4,y*4)*.25)/1.75;
+
+// ── 지도 이미지 로더 ──
+const DEF_IMG_SRC='설원과 황금 평원의 전략 지도.png';
+let MAP_IMG=new Image(),IMG_OK=false,IMG_ERR=false,IMG_NAME=DEF_IMG_SRC;
+function loadMapSrc(src,name){
+ IMG_OK=false;IMG_ERR=false;IMG_NAME=name||src;
+ const im=new Image();
+ im.onload=()=>{MAP_IMG=im;IMG_OK=true;IMG_ERR=false;drawStratMap()};
+ im.onerror=()=>{IMG_OK=false;IMG_ERR=true;drawStratMap()};
+ im.src=src;
 }
-function blurH(src,land){
- const dst=new Float32Array(N);
- for(let y=1;y<H-1;y++)for(let x=1;x<W-1;x++){
-  const i=y*W+x;if(!land[i])continue;
-  let s=src[i]*4,w=4;
-  if(land[i-1]){s+=src[i-1]*2;w+=2}if(land[i+1]){s+=src[i+1]*2;w+=2}
-  if(land[i-W]){s+=src[i-W]*2;w+=2}if(land[i+W]){s+=src[i+W]*2;w+=2}
-  if(land[i-W-1]){s+=src[i-W-1];w++}if(land[i-W+1]){s+=src[i-W+1];w++}
-  if(land[i+W-1]){s+=src[i+W-1];w++}if(land[i+W+1]){s+=src[i+W+1];w++}
-  dst[i]=s/w;
- }
- return dst;
-}
-let GEO=null,TMC2={k:''};
-function buildGeo(){
- if(GEO)return GEO;
- let hg=new Float32Array(N);
- const land=new Uint8Array(N),dSea=new Uint16Array(N),grn=new Float32Array(N),pid=new Int16Array(N).fill(-1),pEdge=new Uint8Array(N);
- const NODES=[...Object.values(CAP),...Object.values(SHP)];
- for(let y=0;y<H;y++)for(let x=0;x<W;x++){
-  const i=y*W+x,nx=x/2,ny=y/2;
-  grn[i]=(hs(x*3+17,y*3+29)-.5)*7;
-  let safe=0;for(let k=0;k<NODES.length;k++){const d2=(x-NODES[k][0])**2+(y-NODES[k][1])**2;if(d2<3200)safe=Math.max(safe,Math.exp(-d2/1150))}
-  // 굴곡 있는 해안선과 만(灣) 형성
-  const bays=bump(x,y,58,248,68,.38)+bump(x,y,335,485,84,.46)+bump(x,y,756,286,62,.36)+bump(x,y,316,28,66,.34)+bump(x,y,552,18,52,.28);
-  const e=((nx-200)/188)**2+((ny-130)/119)**2+(fb(nx*.048+3,ny*.048)-.47)*.52+bays-safe*.62;
-  if(e>=1){dSea[i]=900;continue}
-  land[i]=1;dSea[i]=0;
-  const ridge=rdg(nx*.024+2,ny*.024+4);
-  const mtn=bump(nx,ny,228,44,62,.36)+bump(nx,ny,316,52,40,.34)+bump(nx,ny,86,90,46,.28)+bump(nx,ny,242,186,44,.42)+bump(nx,ny,288,158,52,.36)+bump(nx,ny,340,175,44,.28)-bump(nx,ny,205,112,38,.18)-bump(nx,ny,118,175,50,.18);
-  hg[i]=Math.min(1,Math.max(0,.18+fb(nx*.018,ny*.018)*.32+ridge*(.22+Math.max(0,mtn)*.85)+mtn*.38));
- }
- dist2d(dSea);
- hg=blurH(hg,land);
- const shd=new Float32Array(N);
- for(let y=1;y<H-1;y++)for(let x=1;x<W-1;x++){
-  const i=y*W+x;if(!land[i])continue;
-  const gx=(hg[i+1]-hg[i-1])*6.2,gy=(hg[i+W]-hg[i-W])*6.2;
-  const dot=(-gx*.74-gy*.62+.58)/Math.sqrt(gx*gx+gy*gy+.34);
-  shd[i]=Math.max(.56,Math.min(1.34,.48+dot*.78));
- }
- // 프로빈스 시드 생성 (3국 본성 + 6대 거점 + 자연 지터 육각 격자)
- const provs=[];
- Object.keys(CAP).forEach(c=>provs.push({x:CAP[c][0],y:CAP[c][1],cap:c,sh:null,area:0,sx:0,sy:0,cx:CAP[c][0],cy:CAP[c][1]}));
- Object.keys(SHP).forEach(k=>provs.push({x:SHP[k][0],y:SHP[k][1],cap:null,sh:k,area:0,sx:0,sy:0,cx:SHP[k][0],cy:SHP[k][1]}));
- for(let ry=0,y=24;y<H-20;ry++,y+=40){
-  for(let x=(ry&1?46:24);x<W-20;x+=44){
-   const px=Math.max(6,Math.min(W-7,(x+(hs(x,y)-.5)*24)|0)),py=Math.max(6,Math.min(H-7,(y+(hs(y,x)-.5)*22)|0));
-   if(!land[py*W+px])continue;
-   if(provs.some(p=>(p.x-px)**2+(p.y-py)**2<1080))continue;
-   provs.push({x:px,y:py,cap:null,sh:null,area:0,sx:0,sy:0,cx:px,cy:py});
-  }
- }
- // 공간 해시 버킷으로 빠른 보로노이 프로빈스 할당
- const bkt=Array.from({length:GW*GH},()=>[]);
- provs.forEach((p,idx)=>{const bx=Math.min(GW-1,Math.max(0,(p.x/CELL)|0)),by=Math.min(GH-1,Math.max(0,(p.y/CELL)|0));bkt[by*GW+bx].push(idx)});
- for(let y=0;y<H;y++)for(let x=0;x<W;x++){
-  const i=y*W+x;if(!land[i])continue;
-  const wx=Math.max(0,Math.min(W-1,x+(fb(x*.026+9,y*.026)-.48)*28)),wy=Math.max(0,Math.min(H-1,y+(fb(x*.026,y*.026+7)-.48)*28));
-  const bx=Math.min(GW-1,Math.max(0,(wx/CELL)|0)),by=Math.min(GH-1,Math.max(0,(wy/CELL)|0));
-  let best=-1,bd=1e18;
-  for(let dy=-1;dy<=1;dy++){const ny=by+dy;if(ny<0||ny>=GH)continue;for(let dx=-1;dx<=1;dx++){const nx=bx+dx;if(nx<0||nx>=GW)continue;const arr=bkt[ny*GW+nx];for(let m=0;m<arr.length;m++){const id=arr[m],p=provs[id],d=(wx-p.x)**2+(wy-p.y)**2;if(d<bd){bd=d;best=id}}}}
-  if(best<0)for(let id=0;id<provs.length;id++){const p=provs[id],d=(wx-p.x)**2+(wy-p.y)**2;if(d<bd){bd=d;best=id}}
-  pid[i]=best;const pr=provs[best];pr.area++;pr.sx+=x;pr.sy+=y;
- }
- provs.forEach(p=>{if(p.area){p.cx=p.sx/p.area;p.cy=p.sy/p.area}});
- for(let y=0;y<H;y++)for(let x=0;x<W;x++){
-  const i=y*W+x,p=pid[i];if(p<0)continue;
-  if((x>0&&pid[i-1]>=0&&pid[i-1]!==p)||(x<W-1&&pid[i+1]>=0&&pid[i+1]!==p)||(y>0&&pid[i-W]>=0&&pid[i-W]!==p)||(y<H-1&&pid[i+W]>=0&&pid[i+W]!==p))pEdge[i]=1;
- }
- const B=new Uint8ClampedArray(N*4),Cm=new Uint8ClampedArray(N*4);
- for(let i=0;i<N;i++){const j=i*4;if(land[i]){B[j]=B[j+1]=B[j+2]=B[j+3]=255;Cm[j+3]=255}else{B[j+3]=255;Cm[j]=Cm[j+1]=Cm[j+2]=Cm[j+3]=255}}
- const mk=d=>{const c=document.createElement('canvas');c.width=W;c.height=H;const g=c.getContext('2d'),im=g.createImageData(W,H);im.data.set(d);g.putImageData(im,0,0);return c.toDataURL()};
- GEO={hg,land,dSea,grn,shd,pid,pEdge,provs,b:mk(B),c:mk(Cm)};
- return GEO;
-}
-function terrain2(){
- const al=Object.keys(CO).filter(c=>c===S.pc||S.nd[c].alive),L={};al.forEach(c=>L[c]=c===S.pc?S.pd.land:S.nd[c].land);
- const seas=(S.turn-1)%4,mm=S.mm||0,shK=Object.keys(SH).map(k=>S.sh[k].owner||'').join(',');
- const key=al.map(c=>c+':'+L[c]).join('|')+'|'+shK+'|s'+seas+'|m'+mm;
- if(TMC2.k===key)return TMC2;
- const G=buildGeo(),{hg,land,dSea,grn,shd,pid,pEdge,provs}=G;
- const t2=al.reduce((a,c)=>a+L[c],0)||1,nC=al.length,pOw=new Int8Array(provs.length).fill(-1),fix=new Uint8Array(provs.length);
- provs.forEach((p,idx)=>{
-  if(p.cap){const k=al.indexOf(p.cap);if(k>=0){pOw[idx]=k;fix[idx]=1}}
-  else if(p.sh){const o=S.sh[p.sh].owner,k=o?al.indexOf(o):-1;pOw[idx]=k;fix[idx]=1}
+loadMapSrc(encodeURI(DEF_IMG_SRC),DEF_IMG_SRC);
+
+window._pickMapFile=function(inp){
+ const f=inp&&inp.files&&inp.files[0];if(!f)return;
+ const rd=new FileReader();
+ rd.onload=e=>{loadMapSrc(e.target.result,f.name)};
+ rd.readAsDataURL(f);
+};
+
+// ── 영토 변경 이력 자동 추적 (모든 전투·침공·역공·멸망 시 점령 면적 km² 자동 기록) ──
+const landSnap=()=>{
+ const o={};
+ CN.forEach(c=>{o[c]=c===S.pc?S.pd.land:(S.nd[c]?S.nd[c].land:0)});
+ return o;
+};
+function diffLand(before,site){
+ if(!S)return;
+ S.tr=S.tr||[];
+ const after=landSnap();
+ let w='',l='',gain=0,loss=0;
+ CN.forEach(c=>{
+  const d=after[c]-before[c];
+  if(d>0&&d>gain){gain=d;w=c}
+  if(d<0&&-d>loss){loss=-d;l=c}
  });
- const site=al.map(c=>({c,x:CAP[c][0],y:CAP[c][1],w:110000*L[c]/t2,rgb:PAL[c].rgb,tg:L[c]/t2}));
- const asgP=p=>{let b=1e18,bi=0;for(let k=0;k<nC;k++){const s=site[k],v=(p.cx-s.x)**2+(p.cy-s.y)**2-s.w;if(v<b){b=v;bi=k}}return bi};
- for(let it=0;it<45;it++){
-  const ar=new Float64Array(nC);let totA=0;
-  for(let idx=0;idx<provs.length;idx++){const pr=provs[idx];if(!pr.area)continue;const o=fix[idx]?pOw[idx]:asgP(pr);if(o>=0){ar[o]+=pr.area;totA+=pr.area}}
-  if(totA>0)for(let k=0;k<nC;k++)site[k].w+=(site[k].tg-ar[k]/totA)*85000;
+ if(w&&l&&loss>0){
+  S.tr.push({w,l,a:loss,prevL:before[l],site:site||''});
  }
- const cenS=al.map(()=>[0,0,0]);
- for(let idx=0;idx<provs.length;idx++){
-  const pr=provs[idx];if(!fix[idx])pOw[idx]=asgP(pr);
-  const o=pOw[idx];if(o>=0&&!pr.sh&&pr.area){cenS[o][0]+=pr.cx*pr.area;cenS[o][1]+=pr.cy*pr.area;cenS[o][2]+=pr.area}
- }
- const ow=new Int8Array(N).fill(-2),dBdr=new Uint16Array(N).fill(600),isNat=new Uint8Array(N),isCst=new Uint8Array(N);
- for(let i=0;i<N;i++)if(land[i])ow[i]=pOw[pid[i]];
- for(let y=0;y<H;y++)for(let x=0;x<W;x++){
-  const i=y*W+x,o=ow[i];if(o===-2)continue;
-  const n1=x>0?ow[i-1]:-2,n2=x<W-1?ow[i+1]:-2,n3=y>0?ow[i-W]:-2,n4=y<H-1?ow[i+W]:-2;
-  if(n1!==o||n2!==o||n3!==o||n4!==o){dBdr[i]=0;if(n1===-2||n2===-2||n3===-2||n4===-2)isCst[i]=1;if((n1>-2&&n1!==o)||(n2>-2&&n2!==o)||(n3>-2&&n3!==o)||(n4>-2&&n4!==o))isNat[i]=1}
- }
- dist2d(dBdr);
- const A=new Uint8ClampedArray(N*4);
- const sMod=[[2,4,-2],[-2,2,-2],[8,2,-6],[4,7,12]][seas];
- for(let y=0;y<H;y++)for(let x=0;x<W;x++){
-  const i=y*W+x,j=i*4,gn=grn[i];
-  if(!land[i]){
-   const ds=dSea[i],shl=Math.exp(-ds/135),shelf=(ds>=62&&ds<=70)?8:0,coast=ds<14?(1-ds/14)*12:0;
-   const r=12+shl*22+shelf*.5+coast*.6+gn*.28,g=22+shl*36+shelf*.75+coast*.85+gn*.35,b=36+shl*48+shelf+coast+gn*.42;
-   A[j]=r;A[j+1]=g;A[j+2]=b;A[j+3]=255;continue;
-  }
-  const h=hg[i],sh=shd[i]||1,nx=x/2,ny=y/2;
-  // HOI4 사실적 군사 지형 톤 (평야·구릉·암반 산맥·북방 설원)
-  let tr,tg2,tb;
-  if(h<.34){const k=h/.34;tr=98+k*18;tg2=108+k*10;tb=82+k*8}
-  else if(h<.56){const k=(h-.34)/.22;tr=116-k*8;tg2=118-k*18;tb=90-k*14}
-  else if(h<.75){const k=(h-.56)/.19;tr=108-k*14;tg2=100-k*12;tb=76+k*6}
-  else{const k=Math.min(1,(h-.75)/.25);tr=94+k*110;tg2=88+k*118;tb=82+k*132}
-  const north=Math.max(0,Math.min(1,(104-ny)/76)),west=Math.max(0,Math.min(1,(195-nx)/125))*(1-north),east=Math.max(0,Math.min(1,(nx-190)/140))*(1-north);
-  tr=tr*(1-west*.2)+146*west*.2-east*12+sMod[0];
-  tg2=tg2*(1-west*.14)+132*west*.14+east*2+sMod[1];
-  tb=tb*(1-west*.2)+92*west*.2-east*6+sMod[2];
-  const snow=Math.min(1,north*(.36+h*.52)+(seas===3?Math.max(0,h-.36)*.85+.16:0));
-  tr=tr*(1-snow)+198*snow;tg2=tg2*(1-snow)+208*snow;tb=tb*(1-snow)+220*snow;
-  const db=dBdr[i],oIdx=ow[i],o=oIdx>=0?site[oIdx].rgb:[134,130,120];
-  let r,g,b;
-  if(mm===2){
-   // 보급 모드: 어두운 군사 전술판 + 세력 국경선
-   const band=db<65?Math.pow(1-db/65,1.35):0;
-   const tr2=tr*.34*sh,tg3=tg2*.37*sh,tb3=tb*.42*sh;
-   r=tr2*(1-band*.55)+o[0]*band*.55+gn*.5;
-   g=tg3*(1-band*.55)+o[1]*band*.55+gn*.5;
-   b=tb3*(1-band*.55)+o[2]*band*.55+gn*.5;
-  }else if(mm===1){
-   // 지형 모드: 선명한 고저 지형 + 얇은 세력 국경 리본
-   const band=db<50?Math.pow(1-db/50,1.4):0,mix=.05+band*.56;
-   r=(tr*(1-mix)+o[0]*mix)*sh+gn*.8;
-   g=(tg2*(1-mix)+o[1]*mix)*sh+gn*.8;
-   b=(tb*(1-mix)+o[2]*mix)*sh+gn*.8;
-  }else{
-   // HOI4 기본 정치 모드: 반투명 세력색 + 강렬한 국경 안쪽 리본
-   const band=db<95?Math.pow(1-db/95,1.4):0;
-   const mix=(oIdx>=0?.28:.34)+band*(oIdx>=0?.48:.34);
-   r=(tr*(1-mix)+o[0]*mix)*sh+gn*.7;
-   g=(tg2*(1-mix)+o[1]*mix)*sh+gn*.7;
-   b=(tb*(1-mix)+o[2]*mix)*sh+gn*.7;
-   if(oIdx<0&&(((x+y)&7)===0)){r*=.84;g*=.84;b*=.84}
-  }
-  if(isCst[i]){r*=.34;g*=.38;b*=.44}
-  else if(isNat[i]){r=16;g=19;b=24}
-  else if(db<=14&&oIdx>=0){r=r*.68+o[0]*.32;g=g*.68+o[1]*.32;b=b*.68+o[2]*.32}
-  else if(pEdge[i]){r*=.77;g*=.78;b*=.80}
-  A[j]=Math.max(0,Math.min(255,r));A[j+1]=Math.max(0,Math.min(255,g));A[j+2]=Math.max(0,Math.min(255,b));A[j+3]=255;
- }
- const cv=document.createElement('canvas');cv.width=W;cv.height=H;const gx=cv.getContext('2d'),im=gx.createImageData(W,H);im.data.set(A);gx.putImageData(im,0,0);
- const cen={};al.forEach((c,k)=>{cen[c]=cenS[k][2]?[cenS[k][0]/cenS[k][2],cenS[k][1]/cenS[k][2]]:CAP[c]});
- TMC2={k:key,a:cv.toDataURL(),b:G.b,c:G.c,cen,pid,pOw,al};return TMC2;
 }
-window._hoiClick=function(ev){
- if(!S||!GEO||!TMC2.pid)return;
+if(typeof commitBattle==='function'){
+ const _origCommit=commitBattle;
+ commitBattle=function(bt){
+  const b=S?landSnap():null;
+  const r=_origCommit.apply(this,arguments);
+  if(b)diffLand(b,bt&&bt.st&&bt.st.site||'');
+  return r;
+ };
+}
+if(typeof npcTurn==='function'){
+ const _origNpc=npcTurn;
+ npcTurn=function(){
+  const b=S?landSnap():null;
+  const r=_origNpc.apply(this,arguments);
+  if(b)diffLand(b,'');
+  return r;
+ };
+}
+
+// ── 대륙 격자 및 면적 비례 점령 시뮬레이션 ──
+let GRID=null,TERR_CACHE={k:'',cur:null,stats:null};
+function initGrid(){
+ if(GRID)return GRID;
+ const land=new Uint8Array(GN),orig=new Int8Array(GN).fill(-1),nz=new Float32Array(GN),capCore=new Uint8Array(GN);
+ const capPts=CN.map(c=>MCAP[c]);
+ for(let gy=0;gy<GH;gy++)for(let gx=0;gx<GW;gx++){
+  const i=gy*GW+gx,x=(gx+.5)*5,y=(gy+.5)*5;
+  nz[i]=(fb(gx*.075,gy*.075)-.5)*2;
+  if(!inPoly(x,y,ISLAND_POLY))continue;
+  land[i]=1;
+  const yn=interpLine(NORTH_LINE,x,false);
+  let o;
+  if(y<yn)o=0;
+  else{
+   const xs=interpLine(SOUTH_LINE,y,true);
+   o=x<xs?1:2;
+  }
+  orig[i]=o;
+  const cp=capPts[o];
+  if(Math.hypot(x-cp.cx,y-cp.cy)<54)capCore[i]=1;
+ }
+ GRID={land,orig,nz,capCore};
+ return GRID;
+}
+
+function bfsFrom(cur,wIdx,siteKey){
+ const {land}=initGrid();
+ const dist=new Int16Array(GN).fill(9999);
+ const q=new Int32Array(GN);let qh=0,qt=0;
+ for(let i=0;i<GN;i++){
+  if(land[i]&&cur[i]===wIdx){dist[i]=0;q[qt++]=i}
+ }
+ if(siteKey&&MSHP[siteKey]){
+  const sx=Math.round(MSHP[siteKey].cx/5),sy=Math.round(MSHP[siteKey].cy/5);
+  for(let dy=-3;dy<=3;dy++)for(let dx=-3;dx<=3;dx++){
+   const gx=sx+dx,gy=sy+dy;
+   if(gx>=0&&gx<GW&&gy>=0&&gy<GH&&dx*dx+dy*dy<=10){
+    const idx=gy*GW+gx;
+    if(land[idx]&&dist[idx]>0){dist[idx]=0;q[qt++]=idx}
+   }
+  }
+ }
+ if(qt===0){
+  const cp=MCAP[CN[wIdx]],sx=Math.round(cp.cx/5),sy=Math.round(cp.cy/5),idx=sy*GW+sx;
+  dist[idx]=0;q[qt++]=idx;
+ }
+ while(qh<qt){
+  const i=q[qh++],d=dist[i]+1,gx=i%GW,gy=(i/GW)|0;
+  if(gx>0&&land[i-1]&&dist[i-1]>d){dist[i-1]=d;q[qt++]=i-1}
+  if(gx<GW-1&&land[i+1]&&dist[i+1]>d){dist[i+1]=d;q[qt++]=i+1}
+  if(gy>0&&land[i-GW]&&dist[i-GW]>d){dist[i-GW]=d;q[qt++]=i-GW}
+  if(gy<GH-1&&land[i+GW]&&dist[i+GW]>d){dist[i+GW]=d;q[qt++]=i+GW}
+ }
+ return dist;
+}
+
+function applyTransfer(cur,wIdx,lIdx,amount,prevLand,siteKey){
+ const {orig,nz,capCore}=initGrid();
+ const cells=[];
+ for(let i=0;i<GN;i++)if(cur[i]===lIdx)cells.push(i);
+ const totalL=cells.length;
+ if(!totalL||!(amount>0))return;
+ const frac=prevLand>0?Math.min(1,amount/prevLand):1;
+ const k=frac>=.999?totalL:Math.max(1,Math.round(totalL*frac));
+ if(k>=totalL){
+  for(let j=0;j<totalL;j++)cur[cells[j]]=wIdx;
+  return;
+ }
+ const dist=bfsFrom(cur,wIdx,siteKey);
+ const wp=MCAP[CN[wIdx]];
+ const scored=cells.map(i=>{
+  const gx=i%GW,gy=(i/GW)|0;
+  let sc=dist[i]+nz[i]*4.5+Math.hypot(gx*5-wp.cx,gy*5-wp.cy)*.012;
+  if(orig[i]===wIdx)sc-=22; // 빼앗겼던 본토 우선 수복
+  if(capCore[i]&&orig[i]===lIdx)sc+=38; // 적 본성은 마지막에 함락
+  return [sc,i];
+ });
+ scored.sort((a,b)=>a[0]-b[0]);
+ for(let j=0;j<k;j++)cur[scored[j][1]]=wIdx;
+}
+
+function computeTerritory(){
+ const G=initGrid();
+ const tr=S.tr||[];
+ const ls=landSnap();
+ const key=CN.map(c=>c+':'+ls[c]).join('|')+'#'+tr.length;
+ if(TERR_CACHE.k===key)return TERR_CACHE;
+
+ const cur=new Int8Array(G.orig);
+ if(tr.length){
+  tr.forEach(ev=>{
+   const wi=CI_MAP[ev.w],li=CI_MAP[ev.l];
+   if(wi!=null&&li!=null&&wi!==li)applyTransfer(cur,wi,li,ev.a,ev.prevL,ev.site);
+  });
+ }else{
+  // 기존 저장본(이력 없음) 호환: 현재 영토 증감으로 점령 영역 추정
+  const losers=CN.filter(c=>ls[c]<100000),winners=CN.filter(c=>ls[c]>100000);
+  const totGain=winners.reduce((s,c)=>s+(ls[c]-100000),0)||1;
+  losers.forEach(l=>{
+   let rem=100000-ls[l],prev=100000;
+   winners.forEach(w=>{
+    const share=Math.round((100000-ls[l])*((ls[w]-100000)/totGain));
+    const amt=Math.min(rem,share);
+    if(amt>0){applyTransfer(cur,CI_MAP[w],CI_MAP[l],amt,prev,'');prev-=amt;rem-=amt}
+   });
+  });
+ }
+
+ // 멸망한 국가의 잔여 영토가 있으면 승자에게 완전 귀속
+ CN.forEach((c,idx)=>{
+  if(ls[c]<=0){
+   const topW=CN.reduce((b,x)=>ls[x]>ls[b]?x:b,S.pc);
+   const wi=CI_MAP[topW];
+   for(let i=0;i<GN;i++)if(cur[i]===idx)cur[i]=wi;
+  }
+ });
+
+ // 통계 계산 (각국 본토 중 어느 나라가 몇 % 점령 중인지)
+ const origTot=[0,0,0],occ=[[0,0,0],[0,0,0],[0,0,0]];
+ for(let i=0;i<GN;i++){
+  if(G.land[i]){origTot[G.orig[i]]++;occ[cur[i]][G.orig[i]]++}
+ }
+ TERR_CACHE={k:key,cur,stats:{origTot,occ}};
+ return TERR_CACHE;
+}
+
+// ── 오프스크린 합성 캔버스 (CORS-safe: getImageData/toDataURL 미사용) ──
+let _mCv=null,_tCv=null;
+function getOff(){
+ if(!_mCv){_mCv=document.createElement('canvas');_mCv.width=GW;_mCv.height=GH}
+ if(!_tCv){_tCv=document.createElement('canvas');_tCv.width=W;_tCv.height=H}
+ return[_mCv,_tCv];
+}
+
+function drawTintEllipse(ctx,cx,cy,rx,ry,pal,mulA,colA,overA){
+ ctx.save();
+ ctx.beginPath();
+ ctx.ellipse(cx,cy,rx,ry,0,0,Math.PI*2);
+ ctx.clip();
+ // 1) 밝은 지붕·설원·돌벽을 점령국 색으로 곱하기
+ const g1=ctx.createRadialGradient(cx,cy,rx*.15,cx,cy,Math.max(rx,ry));
+ g1.addColorStop(0,pal.mul);g1.addColorStop(.8,pal.mul);g1.addColorStop(1,'rgba(255,255,255,0)');
+ ctx.globalCompositeOperation='multiply';ctx.globalAlpha=mulA;ctx.fillStyle=g1;
+ ctx.fillRect(cx-rx-2,cy-ry-2,rx*2+4,ry*2+4);
+ // 2) 색상·채도 변환
+ const g2=ctx.createRadialGradient(cx,cy,rx*.2,cx,cy,Math.max(rx,ry));
+ g2.addColorStop(0,pal.hue);g2.addColorStop(.78,pal.hue);g2.addColorStop(1,'rgba(0,0,0,0)');
+ ctx.globalCompositeOperation='color';ctx.globalAlpha=colA;ctx.fillStyle=g2;
+ ctx.fillRect(cx-rx-2,cy-ry-2,rx*2+4,ry*2+4);
+ // 3) 어두운 돌성/지붕도 선명하게 색이 보이도록 얇은 컬러 워시
+ if(overA>0){
+  ctx.globalCompositeOperation='source-over';ctx.globalAlpha=overA;ctx.fillStyle=pal.hx;
+  ctx.fillRect(cx-rx-2,cy-ry-2,rx*2+4,ry*2+4);
+ }
+ ctx.restore();
+}
+
+function drawStratMap(){
+ const cv=document.getElementById('mapCv');if(!cv||!S)return;
+ const ctx=cv.getContext('2d');
+ ctx.clearRect(0,0,W,H);
+
+ if(!IMG_OK){
+  ctx.fillStyle='#101722';ctx.fillRect(0,0,W,H);
+  ctx.fillStyle='#e2e8f0';ctx.font='700 22px "Noto Sans KR",sans-serif';ctx.textAlign='center';
+  ctx.fillText(IMG_ERR?'지도 이미지를 찾지 못했습니다 ('+IMG_NAME+')':'지도 이미지 불러오는 중...',W/2,H/2-14);
+  ctx.fillStyle='#94a3b8';ctx.font='400 15px "Noto Sans KR",sans-serif';
+  ctx.fillText('HTML 파일과 같은 폴더에 "설원과 황금 평원의 전략 지도.png"를 두거나, 상단의 [🖼 지도 이미지] 버튼으로 선택하세요.',W/2,H/2+20);
+  return;
+ }
+
+ // 1) 원본 일러스트 지도 출력
+ ctx.globalCompositeOperation='source-over';
+ ctx.globalAlpha=1;
+ ctx.drawImage(MAP_IMG,0,0,W,H);
+
+ const rawMode=!!S.mRaw;
+ const vivid=S.mViv!==false;
+ const G=initGrid();
+ const TC=computeTerritory();
+ const cur=TC.cur;
+
+ if(!rawMode){
+  const [mCv,tCv]=getOff();
+  const mx=mCv.getContext('2d'),tx=tCv.getContext('2d');
+
+  // 2) 빼앗긴 영토(땅) 색상 변환 (점령한 넓이만큼 정확히 색 변경)
+  for(let ci=0;ci<3;ci++){
+   const pal=PAL[CN[ci]];
+   const im=mx.createImageData(GW,GH),d=im.data;
+   let cnt=0;
+   for(let i=0;i<GN;i++){
+    if(G.land[i]&&cur[i]===ci&&G.orig[i]!==ci){
+     const j=i*4;d[j]=255;d[j+1]=255;d[j+2]=255;d[j+3]=255;cnt++;
+    }
+   }
+   if(!cnt)continue;
+   mx.putImageData(im,0,0);
+
+   // 부드러운 영토 마스크 생성
+   tx.save();
+   tx.globalCompositeOperation='source-over';
+   tx.clearRect(0,0,W,H);
+   tx.imageSmoothingEnabled=true;
+   try{tx.filter='blur(3px)'}catch(e){}
+   tx.drawImage(mCv,0,0,W,H);
+   try{tx.filter='none'}catch(e){}
+
+   // Pass A: Multiply (설원·밝은 평야·건물 외벽을 점령국 색으로 자연스럽게 염색)
+   tx.globalCompositeOperation='source-in';
+   tx.fillStyle=pal.mul;
+   tx.fillRect(0,0,W,H);
+   ctx.save();
+   ctx.globalCompositeOperation='multiply';
+   ctx.globalAlpha=vivid?.68:.52;
+   ctx.drawImage(tCv,0,0);
+   ctx.restore();
+
+   // Pass B: Color (초록 숲·황금 들판·파란 지붕의 색상을 점령국 색으로 전환)
+   tx.globalCompositeOperation='source-in';
+   tx.fillStyle=pal.hue;
+   tx.fillRect(0,0,W,H);
+   ctx.save();
+   ctx.globalCompositeOperation='color';
+   ctx.globalAlpha=vivid?.76:.60;
+   ctx.drawImage(tCv,0,0);
+   ctx.restore();
+
+   // Pass C: 은은한 컬러 워시 (어두운 산맥/숲에서도 점령색 시인성 확보)
+   ctx.save();
+   ctx.globalCompositeOperation='source-over';
+   ctx.globalAlpha=vivid?.18:.10;
+   ctx.drawImage(tCv,0,0);
+   ctx.restore();
+   tx.restore();
+  }
+
+  // 3) 점령된 땅 안의 본성·마을·요새 건물 색상 집중 보정
+  CN.forEach((c,origIdx)=>{
+   const b=MCAP[c];
+   const gi=Math.min(GH-1,Math.max(0,Math.floor(b.cy/5)))*GW+Math.min(GW-1,Math.max(0,Math.floor(b.cx/5)));
+   const nowIdx=cur[gi];
+   if(nowIdx>=0&&nowIdx!==origIdx){
+    const pal=PAL[CN[nowIdx]];
+    drawTintEllipse(ctx,b.bx,b.by,b.brx,b.bry,pal,.58,.86,.22);
+    // 함락된 본성의 원형 광장(동그라미)도 점령국 색으로 변경
+    drawTintEllipse(ctx,b.cx,b.cy,b.rx,b.ry,pal,.42,.72,.16);
+    ctx.save();
+    ctx.beginPath();ctx.ellipse(b.cx,b.cy,b.rx,b.ry,0,0,Math.PI*2);
+    ctx.strokeStyle='rgba(0,0,0,.65)';ctx.lineWidth=8;ctx.stroke();
+    ctx.strokeStyle=pal.ring;ctx.lineWidth=4.5;ctx.stroke();
+    ctx.strokeStyle=pal.hi;ctx.lineWidth=1.6;ctx.stroke();
+    ctx.restore();
+   }
+  });
+  BLDGS.forEach(([x,y,rx,ry,hasRing])=>{
+   const gi=Math.min(GH-1,Math.max(0,Math.floor(y/5)))*GW+Math.min(GW-1,Math.max(0,Math.floor(x/5)));
+   const nowIdx=cur[gi],origIdx=G.orig[gi];
+   if(nowIdx>=0&&origIdx>=0&&nowIdx!==origIdx){
+    const pal=PAL[CN[nowIdx]];
+    drawTintEllipse(ctx,x,y,rx,ry,pal,.54,.84,.2);
+    if(hasRing){
+     ctx.save();
+     ctx.beginPath();ctx.ellipse(x,y+ry*.35,rx*.9,ry*.45,0,0,Math.PI*2);
+     ctx.strokeStyle='rgba(0,0,0,.55)';ctx.lineWidth=4;ctx.stroke();
+     ctx.strokeStyle=pal.ring;ctx.lineWidth=2.2;ctx.stroke();
+     ctx.restore();
+    }
+   }
+  });
+
+  // 4) 새로 형성된 국경선(전선) 그리기
+  ctx.save();
+  for(let gy=1;gy<GH-1;gy++)for(let gx=1;gx<GW-1;gx++){
+   const i=gy*GW+gx;if(!G.land[i])continue;
+   const c=cur[i];
+   const nbs=[i-1,i+1,i-GW,i+GW];
+   let diff=-1,changed=c!==G.orig[i];
+   for(let q=0;q<4;q++){
+    const nb=nbs[q];
+    if(G.land[nb]&&cur[nb]!==c){diff=cur[nb];if(cur[nb]!==G.orig[nb])changed=true;break}
+   }
+   if(diff>=0&&changed){
+    const px=gx*5+2.5,py=gy*5+2.5;
+    ctx.fillStyle='rgba(12,15,22,.65)';ctx.beginPath();ctx.arc(px,py,4.4,0,Math.PI*2);ctx.fill();
+    ctx.fillStyle=PAL[CN[c]].ring;ctx.beginPath();ctx.arc(px,py,2.6,0,Math.PI*2);ctx.fill();
+   }
+  }
+  ctx.restore();
+ }
+
+ // 5) 전략 거점 점령 시 동그라미(원형 광장) + 건물 색상을 점령국 색으로 변경
+ Object.keys(MSHP).forEach(k=>{
+  const owner=S.sh[k]&&S.sh[k].owner;
+  if(!owner||!PAL[owner])return;
+  const st=MSHP[k],pal=PAL[owner];
+  // 건물(지붕·성벽·탑) 색상 변환
+  drawTintEllipse(ctx,st.bx,st.by,st.brx,st.bry,pal,.58,.88,.24);
+  // 동그라미 내부 광장 색상 변환
+  drawTintEllipse(ctx,st.cx,st.cy,st.rx,st.ry,pal,.45,.75,.20);
+  // 동그라미 테두리 선명하게 채색
+  ctx.save();
+  ctx.beginPath();
+  ctx.ellipse(st.cx,st.cy,st.rx,st.ry,0,0,Math.PI*2);
+  ctx.shadowColor=pal.ring;ctx.shadowBlur=12;
+  ctx.strokeStyle='rgba(0,0,0,.72)';ctx.lineWidth=8.5;ctx.stroke();
+  ctx.strokeStyle=pal.ring;ctx.lineWidth=5;ctx.stroke();
+  ctx.shadowBlur=0;
+  ctx.strokeStyle=pal.hi;ctx.lineWidth=1.8;ctx.stroke();
+  ctx.restore();
+ });
+}
+
+// ── 클릭 판정 (거점 -> 본성 -> 클릭한 땅의 현재 소유국) ──
+window._stratClick=function(ev){
+ if(!S)return;
  const svg=ev.currentTarget,ctm=svg.getScreenCTM();if(!ctm)return;
  const pt=svg.createSVGPoint();pt.x=ev.clientX;pt.y=ev.clientY;
- const p=pt.matrixTransform(ctm.inverse()),x=Math.floor(p.x),y=Math.floor(p.y);
+ const p=pt.matrixTransform(ctm.inverse()),x=p.x,y=p.y;
  if(x<0||x>=W||y<0||y>=H)return;
- const id=TMC2.pid[y*W+x];if(id<0)return;
- const pr=GEO.provs[id];
- if(pr.sh){S.ms=pr.sh;R();return}
- const oi=TMC2.pOw[id];if(oi>=0&&TMC2.al[oi]){S.ms='@'+TMC2.al[oi];R()}
+ for(const k of Object.keys(MSHP)){
+  const s=MSHP[k];
+  if(((x-s.cx)/(s.rx*1.05))**2+((y-s.cy)/(s.ry*1.45))**2<=1||Math.hypot(x-s.bx,y-s.by)<s.brx*.85){S.ms=k;R();return}
+ }
+ for(const c of CN){
+  if(c!==S.pc&&!S.nd[c].alive)continue;
+  const b=MCAP[c];
+  if(((x-b.cx)/(b.rx*1.1))**2+((y-b.cy)/(b.ry*1.5))**2<=1||Math.hypot(x-b.bx,y-b.by)<b.brx*.9){S.ms='@'+c;R();return}
+ }
+ const G=initGrid(),TC=computeTerritory();
+ const gx=Math.min(GW-1,Math.max(0,Math.floor(x/5))),gy=Math.min(GH-1,Math.max(0,Math.floor(y/5)));
+ const ci=TC.cur[gy*GW+gx];
+ if(ci>=0&&CN[ci]){S.ms='@'+CN[ci];R()}
 };
+
 const domOf=t=>K.reduce((b,k)=>t[k]>t[b]?k:b,K[0]);
-function countersFor(dom){
- return WK.filter(([,y])=>y===dom).sort((a,b)=>b[2]-a[2]).map(([x])=>UN[x].n);
-}
-// NATO식 군사 병종 기호
-function natoSym(k){
- if(k==='cavalry')return `<line x1="-6" y1="4.5" x2="6" y2="-4.5" stroke="#eef4fa" stroke-width="1.4"/>`;
- if(k==='spear')return `<line x1="0" y1="5" x2="0" y2="-5" stroke="#eef4fa" stroke-width="1.3"/><polygon points="0,-6 -2.5,-2.2 2.5,-2.2" fill="#eef4fa"/>`;
- if(k==='bow')return `<path d="M-4,4.5L0,-4.5L4,4.5M-5,0L5,0" fill="none" stroke="#eef4fa" stroke-width="1.25" stroke-linejoin="round"/>`;
- if(k==='shield')return `<path d="M-4.5,-4.5H4.5V0.5Q4.5,4.5 0,5.5Q-4.5,4.5 -4.5,0.5Z" fill="none" stroke="#eef4fa" stroke-width="1.3"/>`;
- return `<line x1="-6" y1="-4.5" x2="6" y2="4.5" stroke="#eef4fa" stroke-width="1.35"/><line x1="6" y1="-4.5" x2="-6" y2="4.5" stroke="#eef4fa" stroke-width="1.35"/>`;
-}
-// HOI4 사단 카운터 배지 (병종 기호 + 정확한 병력 수 + 사기/충원 막대)
-function divCounter(x,y,owner,troops,morPct){
- const n=tot(troops);
- const flip=x>610?-1:1,cx=x+(flip>0?18:-82),cy=y-24;
- if(n<=0){
-  if(owner===S.pc)return `<g transform="translate(${cx},${cy+4})" pointer-events="none"><rect width="58" height="16" rx="2" fill="#7f1d1d" stroke="#f87171" stroke-width="1.1"><animate attributeName="opacity" values="1;.45;1" dur="1.1s" repeatCount="indefinite"/></rect><text x="29" y="11" text-anchor="middle" font-size="9" font-weight="700" fill="#fee2e2" font-family="'Noto Sans KR',sans-serif">! 무방비</text></g>`;
-  return '';
- }
- const isMe=owner===S.pc,isAl=owner&&S.al[S.pc]===owner,isEn=owner&&!isMe&&!isAl;
- const bg=isMe?'#1c4529':isAl?'#193c5e':isEn?'#5c1c20':'#363c45';
- const bd=isMe?'#4ade80':isAl?'#60a5fa':isEn?'#f87171':'#94a3b8';
- const fl=owner?PAL[owner].hx:'#94a3b8';
- const orgH=Math.max(2,Math.min(14,Math.round(14*(morPct/100)))),strH=Math.max(2,Math.min(14,Math.round(14*Math.min(1,n/8000))));
- return `<g transform="translate(${cx},${cy})" pointer-events="none">
-  <line x1="${flip>0?-10:74}" y1="18" x2="${flip>0?0:64}" y2="10" stroke="${bd}" stroke-width=".9" stroke-opacity=".7"/>
-  <rect x="1" y="1" width="66" height="19" rx="2" fill="#000" opacity=".55"/>
-  <rect width="66" height="19" rx="2" fill="${bg}" stroke="${bd}" stroke-width="1"/>
-  <rect x="1.5" y="1.5" width="3" height="16" fill="${fl}"/>
-  <rect x="6" y="2.5" width="2" height="14" fill="#0b0f14"/><rect x="6" y="${16.5-orgH}" width="2" height="${orgH}" fill="#4ade80"/>
-  <rect x="9" y="2.5" width="2" height="14" fill="#0b0f14"/><rect x="9" y="${16.5-strH}" width="2" height="${strH}" fill="#f59e0b"/>
-  <g transform="translate(20,9.5) scale(.82)">${natoSym(domOf(troops))}</g>
-  <text x="62" y="13" text-anchor="end" font-size="9.5" font-weight="700" fill="#f1f5f9" font-family="'Noto Sans KR',sans-serif">${fmt(n)}</text>
+const countersFor=dom=>WK.filter(([,y])=>y===dom).sort((a,b)=>b[2]-a[2]).map(([x])=>UN[x].n);
+
+function flagSvg(x,y,col){
+ return `<g transform="translate(${x},${y})" pointer-events="none">
+  <line x1="0" y1="0" x2="0" y2="-28" stroke="#f8fafc" stroke-width="2.2"/>
+  <path d="M0,-28h22l-5,6.5l5,6.5h-22z" fill="${col}" stroke="#090d14" stroke-width="1">
+   <animate attributeName="d" dur="1.5s" repeatCount="indefinite" values="M0,-28h22l-5,6.5l5,6.5h-22z;M0,-28h19l-3.5,6.5l3.5,6.5h-19z;M0,-28h22l-5,6.5l5,6.5h-22z"/>
+  </path>
  </g>`;
 }
-// HOI4 수도 승점(VP) 마커 (★)
-function vpCapital(c,x,y,sel){
- const col=PAL[c].hx;
- return `<g transform="translate(${x},${y})">
-  <circle r="22" fill="transparent"/>
-  ${sel?`<rect x="-15" y="-15" width="30" height="30" rx="2" fill="none" stroke="#fde047" stroke-width="1.8" stroke-dasharray="5 3"><animate attributeName="opacity" values="1;.35;1" dur="1.1s" repeatCount="indefinite"/></rect>`:''}
-  <rect x="-10" y="-10" width="20" height="20" rx="2" fill="#12161c" stroke="#cbd5e1" stroke-width="1.2"/>
-  <rect x="-8" y="-8" width="16" height="16" rx="1" fill="${col}"/>
-  <polygon points="0,-6.2 1.7,-2 6.2,-2 2.6,0.7 3.9,5.2 0,2.5 -3.9,5.2 -2.6,0.7 -6.2,-2 -1.7,-2" fill="#fef08a" stroke="#111" stroke-width=".5"/>
-  <g transform="translate(0,14)"><rect x="-44" y="0" width="88" height="16" rx="1.5" fill="#0d1117" fill-opacity=".9" stroke="${col}" stroke-width=".9"/><text y="11.5" text-anchor="middle" font-size="10.2" font-weight="700" fill="#f8fafc" font-family="'Noto Sans KR',sans-serif">${c}${c===S.pc?' ★':''}</text></g>
+function badgeSvg(x,y,title,sub,col,sel,warn){
+ const w=Math.max(108,title.length*11.5+24,sub.length*7.2+20);
+ return `<g transform="translate(${x},${y})" pointer-events="none">
+  <rect x="${-w/2+1}" y="2" width="${w}" height="32" rx="6" fill="#000" opacity=".55"/>
+  <rect x="${-w/2}" y="0" width="${w}" height="32" rx="6" fill="#0c1118" fill-opacity=".88" stroke="${sel?'#fde047':warn?'#f87171':col}" stroke-width="${sel?2.2:1.3}"/>
+  <rect x="${-w/2}" y="0" width="4.5" height="32" rx="2" fill="${col}"/>
+  <text x="2" y="13.5" text-anchor="middle" font-size="11.5" font-weight="800" fill="#f8fafc" font-family="'Noto Sans KR',sans-serif">${title}</text>
+  <text x="2" y="26.5" text-anchor="middle" font-size="9.8" font-weight="600" fill="${warn?'#fca5a5':'#cbd5e1'}" font-family="'Noto Sans KR',sans-serif">${sub}</text>
  </g>`;
-}
-// HOI4 전략 거점 승점(VP) & 보급 허브 마커
-function vpStronghold(k,x,y,ow,sel,mm){
- const col=ow?PAL[ow].hx:'#94a3b8';
- const w=Math.max(76,k.length*10.5+14);
- return `<g transform="translate(${x},${y})">
-  <circle r="19" fill="transparent"/>
-  ${mm===2?`<circle r="16" fill="${col}" fill-opacity=".22" stroke="${col}" stroke-width="1.2" stroke-dasharray="3 2"/>`:''}
-  ${sel?`<rect x="-13" y="-13" width="26" height="26" rx="2" fill="none" stroke="#fde047" stroke-width="1.7" stroke-dasharray="4 3"><animate attributeName="opacity" values="1;.35;1" dur="1.1s" repeatCount="indefinite"/></rect>`:''}
-  <rect x="-7.5" y="-7.5" width="15" height="15" rx="1.5" fill="#11161d" stroke="#e2e8f0" stroke-width="1.1"/>
-  <rect x="-5" y="-5" width="10" height="10" fill="${col}"/>
-  <circle r="2.2" fill="#0f141a"/>
-  <g transform="translate(0,11)"><rect x="${-w/2}" y="0" width="${w}" height="15" rx="1.5" fill="#0d1117" fill-opacity=".86" stroke="#475569" stroke-width=".8"/><rect x="${-w/2}" y="0" width="3" height="15" fill="${col}"/><text x="1.5" y="10.8" text-anchor="middle" font-size="9.2" font-weight="700" fill="#e2e8f0" font-family="'Noto Sans KR',sans-serif">${k}</text></g>
- </g>`;
-}
-// 전선 · 최근 작전 화살표 (승률/군량 표시 완전 제거)
-function warOverlay(mm){
- const pos=k=>CAP[k]||SHP[k];
- let o='';
- // 동맹 조약선 / 반패권 동맹 포위선
- if(S.al[S.pc]&&S.nd[S.al[S.pc]]&&S.nd[S.al[S.pc]].alive){
-  const p=CAP[S.pc],q=CAP[S.al[S.pc]];
-  o+=`<line x1="${p[0]}" y1="${p[1]}" x2="${q[0]}" y2="${q[1]}" stroke="#38bdf8" stroke-width="2" stroke-dasharray="6 4" opacity=".6" pointer-events="none"/>`;
- }
- if(S.coalition&&alive().length===2){
-  const [a1,a2]=alive(),p=CAP[a1],q=CAP[a2],mx=(p[0]+q[0])/2,my=(p[1]+q[1])/2-24;
-  o+=`<path d="M${p[0]},${p[1]}Q${mx},${my} ${q[0]},${q[1]}" stroke="#ef4444" stroke-width="2.4" stroke-dasharray="6 4" fill="none" opacity=".8" pointer-events="none"/>`;
- }
- // 최근 2턴 작전 계획(Battleplan) 화살표 & HOI4 교전 버블
- (S.mv||[]).filter(m=>m.t>=S.turn-1).forEach((m,i)=>{
-  const p=pos(m.a),q=pos(m.b);if(!p||!q)return;
-  const col=PAL[m.a]?PAL[m.a].hx:'#e2e8f0';
-  const dx=q[0]-p[0],dy=q[1]-p[1],L=Math.hypot(dx,dy)||1;
-  const sx=p[0]+dx/L*18,sy=p[1]+dy/L*18,ex=q[0]-dx/L*20,ey=q[1]-dy/L*20;
-  const mx=(sx+ex)/2+dy*.15,my=(sy+ey)/2-dx*.15,d=`M${sx},${sy}Q${mx},${my} ${ex},${ey}`;
-  const mid='hoi_a'+i;
-  o+=`<defs><marker id="${mid}" viewBox="0 0 12 12" refX="7" refY="6" markerWidth="7" markerHeight="7" orient="auto"><path d="M1,1L11,6L1,11L3.5,6Z" fill="${col}" stroke="#0b0e13" stroke-width=".8"/></marker></defs>`;
-  o+=`<path d="${d}" stroke="#0b0e13" stroke-width="10" fill="none" opacity=".45" stroke-linecap="round" pointer-events="none"/>`;
-  o+=`<path d="${d}" stroke="${col}" stroke-width="6.5" fill="none" opacity=".42" stroke-linecap="round" marker-end="url(#${mid})" pointer-events="none"/>`;
-  o+=`<path d="${d}" stroke="#f8fafc" stroke-width="1.8" stroke-dasharray="5 9" fill="none" opacity=".75" pointer-events="none"><animate attributeName="stroke-dashoffset" from="28" to="0" dur="1.1s" repeatCount="indefinite"/></path>`;
-  // HOI4 원형 교전 버블
-  o+=`<g transform="translate(${q[0]},${q[1]})" pointer-events="none"><circle r="15" fill="none" stroke="#ef4444" stroke-width="1.6" opacity=".8"><animate attributeName="r" values="12;23;12" dur="1.7s" repeatCount="indefinite"/><animate attributeName="opacity" values=".85;.1;.85" dur="1.7s" repeatCount="indefinite"/></circle><g transform="translate(-14,-14)"><circle r="8.5" fill="#991b1b" stroke="#fecaca" stroke-width="1.2"/><path d="M-4,4L4,-4M-4,-4L4,4" stroke="#fff" stroke-width="1.5" stroke-linecap="round"/></g></g>`;
- });
- return o;
 }
 function unitGridHTML(t){
  const total=tot(t)||1,dom=tot(t)?domOf(t):'';
@@ -2005,81 +2220,80 @@ function unitGridHTML(t){
   </div>`;
  }).join('')}</div>`;
 }
-mapHTML=function(){
- const T=terrain2(),seas=(S.turn-1)%4,mm=S.mm||0;
- const P=k=>k[0]==='@'?CAP[k.slice(1)]:SHP[k];
- const rv=(d,w)=>[['#0c1a27',w+2,.7],['#244b6b',w,.92],['#5d92b8',w*.28,.65]].map(([c,s,op])=>`<path d="${d}" stroke="${c}" stroke-width="${s}" stroke-opacity="${op}" fill="none" stroke-linecap="round"/>`).join('');
- // HOI4 철도/보급선 스타일
- const rail=(d,col)=>mm===2
-  ?`<path d="${d}" stroke="#06121c" stroke-width="4" fill="none" opacity=".8"/><path d="${d}" stroke="${col||'#38bdf8'}" stroke-width="2" stroke-dasharray="6 4" fill="none" opacity=".9"/>`
-  :`<path d="${d}" stroke="#12161c" stroke-width="2.2" fill="none" opacity=".6"/><path d="${d}" stroke="#94a3b8" stroke-width="1" stroke-dasharray="3 4" fill="none" opacity=".55"/>`;
- // 해역 격자선 (HOI4 Naval Region 느낌)
- let seaGrid='';
- for(let x=100;x<800;x+=100)seaGrid+=`<line x1="${x}" y1="0" x2="${x}" y2="520" stroke="#7dd3fc" stroke-opacity=".07" stroke-width=".8" stroke-dasharray="4 6"/>`;
- for(let y=104;y<520;y+=104)seaGrid+=`<line x1="0" y1="${y}" x2="800" y2="${y}" stroke="#7dd3fc" stroke-opacity=".07" stroke-width=".8" stroke-dasharray="4 6"/>`;
 
- let g=`<defs>
-  <mask id="lm_h" maskUnits="userSpaceOnUse" x="0" y="0" width="800" height="520"><image href="${T.b}" width="800" height="520"/></mask>
-  <mask id="sm_h" maskUnits="userSpaceOnUse" x="0" y="0" width="800" height="520"><image href="${T.c}" width="800" height="520"/></mask>
-  <radialGradient id="vg_h" cx=".5" cy=".5" r=".78"><stop offset=".64" stop-color="#000" stop-opacity="0"/><stop offset="1" stop-color="#05080d" stop-opacity=".55"/></radialGradient>
- </defs>
- <image href="${T.a}" width="800" height="520"/>
- <g mask="url(#sm_h)" pointer-events="none">${seaGrid}</g>
- <g mask="url(#lm_h)" pointer-events="none">`;
- // 주요 하천
- g+=rv('M290,130C305,160 340,170 373,181S400,195 415,212',4.2)+rv('M559,124C545,150 510,175 447,208',3)+rv('M421,219C395,250 350,285 298,328S230,365 197,378',4.4)+rv('M463,283C480,320 520,350 549,387S565,415 572,430',3);
- // 보급 철도/가도망
- [['@북풍국','북방 한철 광산'],['북방 한철 광산','빙하 전초지'],['북방 한철 광산','중원 황금상단'],['@북풍국','중원 황금상단'],['@북풍국','서라 대곡창'],['중원 황금상단','서라 대곡창'],['서라 대곡창','@서라국'],['중원 황금상단','동부 용병 주둔지'],['빙하 전초지','동부 용병 주둔지'],['중원 황금상단','남월 천연 요새'],['동부 용병 주둔지','@남월국'],['남월 천연 요새','@남월국'],['@서라국','남월 천연 요새']].forEach(([a,b],i)=>{
-  const p=P(a),q=P(b),s=i%2?1:-1,mx=(p[0]+q[0])/2+(q[1]-p[1])*.08*s,my=(p[1]+q[1])/2-(q[0]-p[0])*.08*s;
-  g+=rail(`M${p[0]},${p[1]}Q${mx},${my} ${q[0]},${q[1]}`);
+// ── 작전 지도 렌더링 ──
+mapHTML=function(){
+ const seas=(S.turn-1)%4,rawMode=!!S.mRaw,vivid=S.mViv!==false;
+ const TC=computeTerritory();
+ const pos=k=>MCAP[k]?[MCAP[k].cx,MCAP[k].cy]:MSHP[k]?[MSHP[k].cx,MSHP[k].cy]:null;
+ let g='';
+
+ // 동맹 / 반패권 동맹 연결선
+ if(S.al[S.pc]&&S.nd[S.al[S.pc]]&&S.nd[S.al[S.pc]].alive){
+  const p=MCAP[S.pc],q=MCAP[S.al[S.pc]];
+  g+=`<line x1="${p.cx}" y1="${p.cy}" x2="${q.cx}" y2="${q.cy}" stroke="#38bdf8" stroke-width="2.5" stroke-dasharray="8 5" opacity=".7" pointer-events="none"/>`;
+ }
+ if(S.coalition&&alive().length===2){
+  const [a1,a2]=alive(),p=MCAP[a1],q=MCAP[a2],mx=(p.cx+q.cx)/2,my=(p.cy+q.cy)/2-36;
+  g+=`<path d="M${p.cx},${p.cy}Q${mx},${my} ${q.cx},${q.cy}" stroke="#ef4444" stroke-width="3" stroke-dasharray="8 5" fill="none" opacity=".85" pointer-events="none"/>`;
+ }
+
+ // 최근 2턴 진군 화살표 & 교전 표시
+ (S.mv||[]).filter(m=>m.t>=S.turn-1).forEach((m,i)=>{
+  const p=pos(m.a),q=pos(m.b);if(!p||!q)return;
+  const col=PAL[m.a]?PAL[m.a].ring:'#f8fafc';
+  const dx=q[0]-p[0],dy=q[1]-p[1],L=Math.hypot(dx,dy)||1;
+  const sx=p[0]+dx/L*28,sy=p[1]+dy/L*28,ex=q[0]-dx/L*30,ey=q[1]-dy/L*30;
+  const mx=(sx+ex)/2+dy*.15,my=(sy+ey)/2-dx*.15,d=`M${sx},${sy}Q${mx},${my} ${ex},${ey}`;
+  const mid='st_arr'+i;
+  g+=`<defs><marker id="${mid}" viewBox="0 0 12 12" refX="7" refY="6" markerWidth="7" markerHeight="7" orient="auto"><path d="M1,1L11,6L1,11L3.5,6Z" fill="${col}" stroke="#0b0e13" stroke-width=".9"/></marker></defs>`;
+  g+=`<path d="${d}" stroke="#0b0e13" stroke-width="11" fill="none" opacity=".45" stroke-linecap="round" pointer-events="none"/>`;
+  g+=`<path d="${d}" stroke="${col}" stroke-width="7" fill="none" opacity=".55" stroke-linecap="round" marker-end="url(#${mid})" pointer-events="none"/>`;
+  g+=`<path d="${d}" stroke="#fff" stroke-width="2" stroke-dasharray="6 10" fill="none" opacity=".85" pointer-events="none"><animate attributeName="stroke-dashoffset" from="32" to="0" dur="1.1s" repeatCount="indefinite"/></path>`;
+  g+=`<g transform="translate(${q[0]},${q[1]})" pointer-events="none"><circle r="18" fill="none" stroke="#ef4444" stroke-width="2.2" opacity=".85"><animate attributeName="r" values="14;30;14" dur="1.6s" repeatCount="indefinite"/><animate attributeName="opacity" values=".9;.1;.9" dur="1.6s" repeatCount="indefinite"/></circle><g transform="translate(-18,-18)"><circle r="11" fill="#991b1b" stroke="#fecaca" stroke-width="1.5"/><path d="M-5,5L5,-5M-5,-5L5,5" stroke="#fff" stroke-width="2" stroke-linecap="round"/></g></g>`;
  });
- // 점령 거점 보급선 (보급 모드에서 강조)
- Object.keys(SH).forEach(k=>{
-  const o=S.sh[k].owner;if(!o||!CAP[o])return;
-  const p=CAP[o],q=SHP[k];
-  g+=`<line x1="${p[0]}" y1="${p[1]}" x2="${q[0]}" y2="${q[1]}" stroke="${PAL[o].bd}" stroke-width="${mm===2?2.4:1.1}" stroke-dasharray="${mm===2?'7 4':'2 5'}" opacity="${mm===2?.9:.4}"/>`;
+
+ // 3국 본성 마커 & 라벨
+ CN.forEach((c,idx)=>{
+  const b=MCAP[c],isMe=c===S.pc,al=isMe||S.nd[c].alive,d=isMe?S.pd:S.nd[c],sel=S.ms==='@'+c;
+  const gi=Math.floor(b.cy/5)*GW+Math.floor(b.cx/5),nowIdx=TC.cur[gi],nowOwner=nowIdx>=0?CN[nowIdx]:c;
+  const col=PAL[nowOwner].hx;
+  g+=`<g style="cursor:pointer" onclick="event.stopPropagation();S.ms='@${al?c:nowOwner}';R()">`;
+  if(sel)g+=`<ellipse cx="${b.cx}" cy="${b.cy}" rx="${b.rx+6}" ry="${b.ry+6}" fill="none" stroke="#fde047" stroke-width="3" stroke-dasharray="9 5"><animate attributeName="opacity" values="1;.35;1" dur="1.1s" repeatCount="indefinite"/></ellipse>`;
+  g+=flagSvg(b.bx+b.brx*.48,b.by-b.bry*.35,col);
+  g+=badgeSvg(b.cx,b.cy+b.ry+4,(al?c+(isMe?' ★':''):c+' (함락)'),al?('병력 '+fmt(tot(d.t))+' · 영토 '+fmt(d.land)):(nowOwner+' 점령'),col,sel,false);
+  g+=`</g>`;
  });
- // HOI4 대형 국가명 라벨 (영토 중심에 인쇄)
- Object.keys(CO).forEach(c=>{
-  if(!T.cen[c])return;
-  const d=c===S.pc?S.pd:S.nd[c],[cx,cy]=T.cen[c];
-  const sz=Math.max(18,Math.min(34,15+Math.sqrt(d.land/100000)*12));
-  g+=`<text x="${cx}" y="${cy}" text-anchor="middle" font-size="${sz}" font-weight="900" letter-spacing="6" fill="${mm===2?'#94a3b8':'#0f141a'}" fill-opacity="${mm===2?.25:.52}" stroke="${mm===2?'#000':'#e2e8f0'}" stroke-opacity="${mm===2?.4:.22}" stroke-width="1.2" paint-order="stroke" font-family="'Noto Serif KR',serif">${c.split('').join(' ')}</text>`;
+
+ // 6대 전략 거점 마커 & 라벨
+ Object.keys(MSHP).forEach(k=>{
+  const st=MSHP[k],s=S.sh[k],o=s.owner,sel=S.ms===k;
+  const col=o?PAL[o].hx:'#94a3b8';
+  const warn=o===S.pc&&tot(s.t)===0;
+  const lblY=k==='빙하 전초지'?st.cy+st.ry+4:st.cy+st.ry+4;
+  g+=`<g style="cursor:pointer" onclick="event.stopPropagation();S.ms='${k}';R()">`;
+  if(sel)g+=`<ellipse cx="${st.cx}" cy="${st.cy}" rx="${st.rx+6}" ry="${st.ry+6}" fill="none" stroke="#fde047" stroke-width="3" stroke-dasharray="8 5"><animate attributeName="opacity" values="1;.35;1" dur="1.1s" repeatCount="indefinite"/></ellipse>`;
+  if(o)g+=flagSvg(st.bx+st.brx*.42,st.by-st.bry*.3,col);
+  g+=badgeSvg(st.cx,lblY,k,(o||'중립')+' · '+(warn?'! 무방비':'수비 '+fmt(tot(s.t))),col,sel,warn);
+  g+=`</g>`;
  });
- g+=`</g><rect width="800" height="520" fill="url(#vg_h)" pointer-events="none"/>`;
- g+=warOverlay(mm);
- // 수도 승점 마커 + 본국 사단 카운터
- Object.keys(CO).forEach(c=>{
-  if(c!==S.pc&&!S.nd[c].alive)return;
-  const d=c===S.pc?S.pd:S.nd[c],[x,y]=CAP[c];
-  g+=`<g style="cursor:pointer" onclick="event.stopPropagation();S.ms='@${c}';R()">${vpCapital(c,x,y,S.ms==='@'+c)}${divCounter(x,y,c,d.t,d.min)}</g>`;
- });
- // 전략 거점 승점 마커 + 수비병 사단 카운터
- Object.keys(SH).forEach(k=>{
-  const s=S.sh[k],o=s.owner,[x,y]=SHP[k];
-  g+=`<g style="cursor:pointer" onclick="event.stopPropagation();S.ms='${k}';R()">${vpStronghold(k,x,y,o,S.ms===k,mm)}${divCounter(x,y,o,s.t,85)}</g>`;
- });
- // HOI4 강철 HUD 오버레이 (좌상단 작전명판 · 우하단 범례)
+
+ // 좌상단 명판 & 좌하단 범례
  g+=`<g pointer-events="none">
-  <rect x="2" y="2" width="796" height="516" fill="none" stroke="#334155" stroke-width="2"/>
-  <g transform="translate(12,12)">
-   <rect width="208" height="38" rx="2" fill="#0d1218" fill-opacity=".88" stroke="#475569" stroke-width="1"/>
-   <rect width="4" height="38" fill="${PAL[S.pc].hx}"/>
-   <text x="12" y="16.5" font-size="12.5" font-weight="900" fill="#f1f5f9" font-family="'Noto Sans KR',sans-serif">대환 전구 작전 지도</text>
-   <text x="12" y="30.5" font-size="9.5" fill="#94a3b8" font-family="'Noto Sans KR',sans-serif">제 ${S.turn} 턴 · ${SEAS_NM[seas]} · ${['정치 모드','지형 모드','보급 모드'][mm]}</text>
+  <g transform="translate(14,14)">
+   <rect width="236" height="44" rx="5" fill="#0a0f16" fill-opacity=".86" stroke="#475569" stroke-width="1.2"/>
+   <rect width="5" height="44" rx="2" fill="${PAL[S.pc].hx}"/>
+   <text x="15" y="19" font-size="14" font-weight="900" fill="#f8fafc" font-family="'Noto Serif KR',serif">천하삼분지계 전략 지도</text>
+   <text x="15" y="35" font-size="10.5" fill="#94a3b8" font-family="'Noto Sans KR',sans-serif">제 ${S.turn} 턴 · ${SEAS_NM[seas]} · ${rawMode?'원본 지도':'점령 영역 표시'}</text>
   </g>
-  <g transform="translate(12,486)">
-   <rect width="430" height="22" rx="2" fill="#0d1218" fill-opacity=".88" stroke="#334155" stroke-width="1"/>
-   <rect x="10" y="6" width="10" height="10" rx="1" fill="#1c4529" stroke="#4ade80"/><text x="24" y="14.5" font-size="9.5" fill="#cbd5e1">아군 사단</text>
-   <rect x="78" y="6" width="10" height="10" rx="1" fill="#193c5e" stroke="#60a5fa"/><text x="92" y="14.5" font-size="9.5" fill="#cbd5e1">동맹 사단</text>
-   <rect x="146" y="6" width="10" height="10" rx="1" fill="#5c1c20" stroke="#f87171"/><text x="160" y="14.5" font-size="9.5" fill="#cbd5e1">적군 사단</text>
-   <rect x="214" y="6" width="10" height="10" rx="1" fill="#363c45" stroke="#94a3b8"/><text x="228" y="14.5" font-size="9.5" fill="#cbd5e1">중립 주둔</text>
-   <polygon points="292,6 294,10 298,10 295,12.5 296,16.5 292,14 288,16.5 289,12.5 286,10 290,10" fill="#fef08a"/><text x="303" y="14.5" font-size="9.5" fill="#cbd5e1">수도(VP)</text>
-   <circle cx="362" cy="11" r="5" fill="#991b1b" stroke="#fecaca" stroke-width=".9"/><text x="372" y="14.5" font-size="9.5" fill="#fca5a5">최근 교전</text>
+  <g transform="translate(14,634)">
+   <rect width="410" height="28" rx="5" fill="#0a0f16" fill-opacity=".86" stroke="#334155" stroke-width="1"/>
+   ${CN.map((c,i)=>`<rect x="${12+i*98}" y="8" width="12" height="12" rx="3" fill="${PAL[c].hx}" stroke="#fff" stroke-width=".8"/><text x="${29+i*98}" y="18" font-size="11.5" font-weight="700" fill="#e2e8f0" font-family="'Noto Sans KR',sans-serif">${c}</text>`).join('')}
+   <rect x="306" y="8" width="12" height="12" rx="3" fill="#94a3b8" stroke="#fff" stroke-width=".8"/><text x="323" y="18" font-size="11.5" font-weight="700" fill="#cbd5e1" font-family="'Noto Sans KR',sans-serif">중립 거점</text>
   </g>
  </g>`;
 
- // ── HOI4 군사 첩보 · 지역 상세 브리핑 패널 (승률·군량 표시 없음, 순수 군사 정보) ──
+ // 하단 상세 패널
  const totLand=S.pd.land+alive().reduce((s,n)=>s+S.nd[n].land,0)||1;
  const ms=S.ms,isC=ms&&ms[0]==='@',nm=isC?ms.slice(1):ms;
  let det='';
@@ -2088,6 +2302,11 @@ mapHTML=function(){
   const isAlly=S.al[S.pc]===nm,canAtk=!isMe&&al&&!isAlly;
   const gN=gar(nm),mainN=tot(d.t),sumN=mainN+gN,share=Math.round(d.land/totLand*100);
   const dom=mainN?domOf(d.t):'',ctrs=dom?countersFor(dom):[];
+  const ci=CI_MAP[nm],occInfo=CN.map((o,oi)=>{
+   if(oi===ci)return '';
+   const p=Math.round((TC.stats.occ[ci][oi]/(TC.stats.origTot[oi]||1))*100);
+   return p>0?`${o} 본토 ${p}% 점령`:'';
+  }).filter(Boolean);
   const badge=isMe?'<span class="px-2 py-0.5 text-[11px] font-bold rounded bg-emerald-950 border border-emerald-500 text-emerald-300">아국 본토</span>'
    :!al?'<span class="px-2 py-0.5 text-[11px] font-bold rounded bg-slate-800 text-slate-400">멸망</span>'
    :isAlly?'<span class="px-2 py-0.5 text-[11px] font-bold rounded bg-sky-950 border border-sky-500 text-sky-300">불가침 동맹</span>'
@@ -2095,12 +2314,12 @@ mapHTML=function(){
    :'<span class="px-2 py-0.5 text-[11px] font-bold rounded bg-red-950/70 border border-red-700 text-red-300">적대 세력</span>';
   det=`<div class="flex flex-wrap justify-between items-center gap-2 pb-2 border-b border-slate-700/80">
    <div class="flex items-center gap-2"><span class="w-3 h-5 rounded-sm inline-block" style="background:${PAL[nm].hx}"></span><b class="text-base sm:text-lg" style="color:${PAL[nm].bd}">${nm}</b>${badge}<span class="text-xs text-slate-400 hidden sm:inline">· ${CT[nm]}</span></div>
-   <div class="flex items-center gap-2">${canAtk?`<button onclick="S.mp=0;pick('@${nm}')" class="px-3.5 py-1.5 bg-red-800 hover:bg-red-700 border border-red-500 rounded text-xs sm:text-sm font-bold">⚔ 공격 목표로 지정</button>`:''}${isMe?`<button onclick="S.mp=0;tab('mil')" class="px-3 py-1.5 bg-emerald-800 hover:bg-emerald-700 border border-emerald-500 rounded text-xs sm:text-sm font-bold">병력·군사 관리</button>`:''}</div>
+   <div class="flex items-center gap-2">${canAtk?`<button onclick="S.mp=0;pick('@${nm}')" class="px-3.5 py-1.5 bg-red-800 hover:bg-red-700 border border-red-500 rounded text-xs sm:text-sm font-bold">⚔ 공격 목표로 지정</button>`:''}${isMe?`<button onclick="S.mp=0;tab('mil')" class="px-3.5 py-1.5 bg-emerald-800 hover:bg-emerald-700 border border-emerald-500 rounded text-xs sm:text-sm font-bold">병력·군사 관리</button>`:''}</div>
   </div>
   <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 mt-2.5 text-xs">
    <div class="bg-[#11161d] border border-slate-700/70 rounded p-2"><div class="text-slate-400">총 병력 (본국 / 거점)</div><div class="text-sm font-black text-slate-100 mt-0.5">${fmt(sumN)}명</div><div class="text-[11px] text-slate-400">본국 ${fmt(mainN)} · 수비 ${fmt(gN)}</div></div>
    <div class="bg-[#11161d] border border-slate-700/70 rounded p-2"><div class="text-slate-400">본국 전투력 (공 / 방)</div><div class="text-sm font-black mt-0.5"><span class="text-red-300">${fmt(calc(nm,d.t,false,null))}</span> <span class="text-slate-600">/</span> <span class="text-sky-300">${fmt(calc(nm,d.t,true,null))}</span></div><div class="text-[11px] text-slate-400">주력 ${dom?UN[dom].n:'없음'}${ctrs.length?' (약점: '+ctrs.join('·')+')':''}</div></div>
-   <div class="bg-[#11161d] border border-slate-700/70 rounded p-2"><div class="text-slate-400">영토 · 대륙 점유율</div><div class="text-sm font-black text-amber-300 mt-0.5">${fmt(d.land)} km²</div><div class="text-[11px] text-slate-400">전체의 ${share}% 차지</div></div>
+   <div class="bg-[#11161d] border border-slate-700/70 rounded p-2"><div class="text-slate-400">영토 · 점령 현황</div><div class="text-sm font-black text-amber-300 mt-0.5">${fmt(d.land)} km² (${share}%)</div><div class="text-[11px] text-emerald-300">${occInfo.join(' · ')||'본토 유지 중'}</div></div>
    <div class="bg-[#11161d] border border-slate-700/70 rounded p-2">${isMe
     ?`<div class="text-slate-400">국고 · 군량 · 민심</div><div class="text-sm font-black text-emerald-300 mt-0.5">${fmt(d.gold)}금</div><div class="text-[11px] text-slate-400">군량 ${fmt(d.food)} · 민심 ${d.min}</div>`
     :`<div class="text-slate-400">적대감 · 침공 위험</div><div class="text-sm font-black text-red-300 mt-0.5">적대감 ${Math.floor(S.ten[nm])}</div><div class="text-[11px] text-slate-400">침공 확률 ${S.coalition?'협공 대기':Math.round(invChance(nm)*100)+'%'}</div>`}</div>
@@ -2130,30 +2349,42 @@ mapHTML=function(){
   ${unitGridHTML(s.t)}
   <div class="mt-2 pt-2 border-t border-slate-800 text-[11px] text-slate-400"><b class="text-slate-300">지형 정보:</b> ${TR[ms]}</div>`;
  }else{
-  const sumBar=Object.keys(CO).map(c=>{
+  const sumBar=CN.map((c,ci)=>{
    const isMe=c===S.pc,d=isMe?S.pd:S.nd[c],al=isMe||d.alive,pct=al?Math.round(d.land/totLand*100):0;
+   const occTx=CN.map((o,oi)=>{
+    if(oi===ci)return '';
+    const p=Math.round((TC.stats.occ[ci][oi]/(TC.stats.origTot[oi]||1))*100);
+    return p>0?`${o} ${p}% 점령`:'';
+   }).filter(Boolean).join(' · ');
    return `<div onclick="S.ms='@${c}';R()" class="cursor-pointer bg-[#11161d] hover:bg-[#19212c] border border-slate-700/80 rounded p-2.5 transition">
     <div class="flex justify-between items-center text-xs font-bold mb-1"><span style="color:${PAL[c].bd}">${c}${isMe?' (본국)':''}</span><span class="text-slate-400">${al?pct+'%':'멸망'}</span></div>
     ${al?`<div class="text-xs text-slate-200 font-bold">총 병력 ${fmt(tot(d.t)+gar(c))}명 <span class="text-[11px] font-normal text-slate-400">(본국 ${fmt(tot(d.t))})</span></div>
-    <div class="text-[11px] text-slate-400 mt-0.5">영토 ${fmt(d.land)} km² · 거점 ${own(c).length}개</div>`
+    <div class="text-[11px] text-slate-400 mt-0.5">영토 ${fmt(d.land)} km² · 거점 ${own(c).length}개${occTx?' · <span class="text-emerald-300">'+occTx+'</span>':''}</div>`
     :'<div class="text-xs text-slate-500">세력 소멸</div>'}
    </div>`;
   }).join('');
-  det=`<div class="flex justify-between items-center mb-2"><span class="text-xs font-bold text-slate-300">지도의 프로빈스·수도·전략 거점을 클릭하면 병력 구성과 군사 첩보를 확인할 수 있습니다.</span><span class="text-[11px] text-slate-500">각국 카드를 눌러 바로 선택 가능</span></div><div class="grid sm:grid-cols-3 gap-2">${sumBar}</div>`;
+  det=`<div class="flex justify-between items-center mb-2"><span class="text-xs font-bold text-slate-300">지도의 본성·전략 거점·영토를 클릭해 병력과 점령 현황을 확인하세요.</span><span class="text-[11px] text-slate-500">거점 점령 시 동그라미·건물 색 변경 / 땅 점령 시 면적 비례 색 변경</span></div><div class="grid sm:grid-cols-3 gap-2">${sumBar}</div>`;
  }
 
+ requestAnimationFrame(drawStratMap);
  return `<div class="fixed inset-0 bg-black/90 z-40 overflow-y-auto p-2 sm:p-3 flex items-center justify-center"><div class="w-full max-w-6xl bg-[#141920] border border-slate-600/80 rounded-lg p-3 shadow-2xl my-auto">
   <div class="flex flex-wrap justify-between items-center gap-2 mb-2 pb-2 border-b border-slate-700/80">
-   <div class="flex flex-wrap items-center gap-2.5">
-    <h3 class="text-sm sm:text-base font-black text-slate-100 tracking-wide">대환 전구 작전 지도</h3>
+   <div class="flex flex-wrap items-center gap-2">
+    <h3 class="text-sm sm:text-base font-black text-slate-100 tracking-wide">천하삼분지계 전략 지도</h3>
     <div class="flex bg-[#0c1015] p-0.5 rounded border border-slate-700 text-xs">
-     ${['정치','지형','보급'].map((lb,i)=>`<button onclick="S.mm=${i};R()" class="px-2.5 py-1 rounded font-bold transition ${mm===i?'bg-slate-600 text-white':'text-slate-400 hover:text-slate-200'}">${lb}</button>`).join('')}
+     <button onclick="S.mRaw=0;R()" class="px-2.5 py-1 rounded font-bold transition ${!rawMode?'bg-amber-700 text-white':'text-slate-400 hover:text-slate-200'}">점령 영역</button>
+     <button onclick="S.mRaw=1;R()" class="px-2.5 py-1 rounded font-bold transition ${rawMode?'bg-slate-600 text-white':'text-slate-400 hover:text-slate-200'}">원본 보기</button>
     </div>
+    <button onclick="S.mViv=!(S.mViv!==false);R()" class="px-2.5 py-1 bg-slate-800 hover:bg-slate-700 border border-slate-600 rounded text-xs text-slate-200">${vivid?'점령색: 선명':'점령색: 은은'}</button>
+    <label class="px-2.5 py-1 bg-sky-900/80 hover:bg-sky-800 border border-sky-600 rounded text-xs font-bold text-sky-100 cursor-pointer">🖼 지도 이미지<input type="file" accept="image/*" class="hidden" onchange="_pickMapFile(this)"></label>
     ${S.coalition?'<span class="text-[11px] px-2 py-0.5 rounded bg-red-950 border border-red-600 text-red-200 font-bold">⚔ 반패권 동맹 발동 중</span>':''}
    </div>
    <button onclick="S.mp=0;R()" class="px-3 py-1 bg-slate-800 hover:bg-slate-700 border border-slate-600 rounded text-xs sm:text-sm font-bold text-slate-200">닫기 ✕</button>
   </div>
-  <div class="rounded overflow-hidden border border-slate-700 bg-[#0b131d]"><svg onclick="_hoiClick(event)" viewBox="0 0 800 520" class="w-full block">${g}</svg></div>
+  <div class="relative rounded overflow-hidden border border-slate-700 bg-[#0b131d]" style="aspect-ratio:16/9">
+   <canvas id="mapCv" width="1200" height="675" class="w-full h-full block"></canvas>
+   <svg onclick="_stratClick(event)" viewBox="0 0 1200 675" class="absolute inset-0 w-full h-full">${g}</svg>
+  </div>
   <div class="mt-2.5 bg-[#0e1319] border border-slate-700/90 rounded p-3">${det}</div>
  </div></div>`;
 };
