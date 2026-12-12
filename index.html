@@ -2552,53 +2552,26 @@ function rightPanelHTML(){
    <button type="button" onclick="all('so')" class="py-2.5 bg-stone-800 hover:bg-stone-700 border border-stone-600 rounded-lg text-sm font-bold text-amber-200">전원 출격</button>
    <button type="button" onclick="sortie()" class="py-2.5 bg-red-800 hover:bg-red-700 border border-red-500 rounded-lg text-sm font-black text-white shadow">⚔ 공격 개시</button>
   </div>`;
- }else if(pnl==='in'){
-  title='📜 내정 · 국가 개발';sub='치국안민 및 영구 수입 증대 (턴 소모)';
-  body=`<div class="space-y-2.5">
-   <button onclick="internal()" class="w-full p-3 bg-amber-700 hover:bg-amber-600 rounded-xl text-left border border-amber-400/60 shadow">
-    <div class="font-black text-base text-white">📜 치국안민 반포</div>
-    <div class="text-xs text-amber-100 mt-0.5">영토·민심에 비례해 금화·군량 획득 + 민심 +8</div>
-   </button>
-   <div class="text-xs font-bold text-stone-400 pt-1">국가 시설 개발 (각 5단계 달성 + 150,000금 = 경제 승리)</div>
-   ${Object.keys(IV).map(k=>`<button onclick="invest('${k}')" ${S.inv[k]>=5?'disabled':''} class="w-full p-2.5 bg-stone-900 hover:bg-stone-800 border border-stone-700 rounded-lg flex justify-between items-center text-left">
-    <div><div class="font-bold text-sm text-stone-100">${IV[k][0]} <span class="text-amber-400">${S.inv[k]}/5</span></div><div class="text-[11px] text-stone-400">${IV[k][1]}</div></div>
-    <span class="text-xs font-bold px-2 py-1 rounded bg-stone-950 text-amber-300 border border-stone-700">${S.inv[k]>=5?'최대':fmt(ivCost(k))+'금'}</span>
-   </button>`).join('')}
-   <button onclick="bless()" class="w-full p-2.5 bg-stone-900 hover:bg-stone-800 border border-stone-700 rounded-lg flex justify-between items-center text-left">
-    <div><div class="font-bold text-sm text-stone-100">🎁 민심 하사</div><div class="text-[11px] text-stone-400">민심 즉시 +10</div></div>
-    <span class="text-xs font-bold px-2 py-1 rounded bg-stone-950 text-amber-300 border border-stone-700">5,000금</span>
-   </button>
-  </div>`;
- }else if(pnl==='dr'){
-  title='🛡️ 병영 · 군사 징집';sub='턴 소모 없음 (턴당 1회) · 보유 금화 '+fmt(p.gold);
-  body=`<div class="text-xs text-stone-400 mb-2">원하는 숫자를 직접 적거나 ±500 버튼으로 징집 병력을 정하세요.${hasSh('북방 한철 광산')?' <span class="text-amber-300">(광산 10% 할인 적용)</span>':''}</div>
-  <div class="space-y-1.5 mb-3">${rows2('dr',null,true)}</div>
-  <div class="bg-stone-950 border border-stone-700 rounded-lg p-2.5 flex justify-between items-center mb-2.5 text-sm">
-   <span class="text-stone-400">필요 금화</span>
-   <span class="font-black text-amber-400"><span id="dr_cost">${fmt(draftCost())}</span>금</span>
-  </div>
-  <div class="grid grid-cols-3 gap-2">
-   <button type="button" onclick="clr('dr')" class="py-2.5 bg-stone-800 hover:bg-stone-700 rounded-lg text-xs font-bold">초기화</button>
-   <button type="button" onclick="draft()" ${S.dd?'disabled':''} class="col-span-2 py-2.5 bg-amber-700 hover:bg-amber-600 rounded-lg text-sm font-black">${S.dd?'이번 턴 징집 완료':'징집 명령 (턴 소모 없음)'}</button>
-  </div>`;
  }else if(pnl==='dip'){
-  title='🤝 외교 · 책사 파견';sub='동맹 · 조공 · 책사 공작 (턴 소모)';
+  title='🤝 외교 · 책사 파견';sub='세력 균형과 군사력에 따라 성사 확률이 달라집니다 (턴 소모)';
+  const spyTxt=S.pc==='북풍국'?'금화 최대 5,000 탈취 + 침공 2턴 지연':S.pc==='서라국'?'아군 민심 +15 + 금화 +2,500':'군량 최대 5,000 탈취 + 적 병력 5% 탈영';
   body=alive().map(n=>{
-   const a=S.al[S.pc]===n,e=T[n];
+   const a=S.al[S.pc]===n,e=T[n],iv=e.inv||{farm:0,com:0,wall:0};
+   const ac=typeof allyChance==='function'?allyChance(n):0,ar=typeof allyReason==='function'?allyReason(n):'';
+   const tc=typeof tribChance==='function'?tribChance(n):60;
    return `<div class="bg-stone-950/90 border border-stone-700 rounded-xl p-3 mb-2.5">
     <div class="flex justify-between items-center mb-1.5">
      <b class="${CO[n].cl} text-base">${n}</b>
      <div class="flex gap-1">
       ${a?'<span class="text-[11px] bg-blue-900 text-blue-100 px-2 py-0.5 rounded">동맹</span>':''}
       ${S.coalition?'<span class="text-[11px] bg-red-950 text-red-300 px-2 py-0.5 rounded">반패권</span>':''}
-      <span class="text-[11px] bg-stone-800 text-stone-300 px-2 py-0.5 rounded">적대감 ${Math.floor(S.ten[n])}</span>
      </div>
     </div>
-    <div class="text-[11px] text-stone-400 mb-2">병력 ${fmt(tot(e.t))} · 영토 ${fmt(e.land)} · 침공위험 ${S.coalition?'협공':Math.round(invChance(n)*100)+'%'}</div>
+    <div class="text-[11px] text-stone-400 mb-2">병력 ${fmt(tot(e.t))} · 영토 ${fmt(e.land)} · 침공위험 <b class="text-red-300">${S.coalition?'협공':Math.round(invChance(n)*100)+'%'}</b><br><span class="text-[10px] text-stone-500">시설 개발: 농업 ${iv.farm} · 상업 ${iv.com} · 성벽 ${iv.wall}</span></div>
     <div class="grid grid-cols-2 gap-1.5 text-xs font-bold">
-     ${a?`<button onclick="dip('break','${n}')" class="bg-red-950 hover:bg-red-900 border border-red-800 text-red-200 p-2 rounded-lg">동맹 파기</button>`:`<button onclick="dip('ally','${n}')" ${S.al[S.pc]||S.coalition?'disabled':''} class="bg-blue-950 hover:bg-blue-900 border border-blue-800 text-blue-200 p-2 rounded-lg">동맹 제의</button>`}
-     <button onclick="dip('tribute','${n}')" class="bg-amber-950 hover:bg-amber-900 border border-amber-800 text-amber-200 p-2 rounded-lg">조공 요구</button>
-     <button onclick="dip('spy','${n}')" class="col-span-2 bg-purple-950 hover:bg-purple-900 border border-purple-800 text-purple-200 p-2 rounded-lg">책사 파견 (${S.pc==='북풍국'?'적 금화 탈취':S.pc==='서라국'?'민심 +15 선동':'적 군량 탈취'})</button>
+     ${a?`<button onclick="dip('break','${n}')" class="bg-red-950 hover:bg-red-900 border border-red-800 text-red-200 p-2 rounded-lg">동맹 파기 <span class="block text-[10px] font-normal opacity-75">민심 -10 · 5턴 재동맹 불가</span></button>`:`<button onclick="dip('ally','${n}')" ${ac<=0?'disabled':''} class="bg-blue-950 hover:bg-blue-900 border border-blue-800 text-blue-200 p-2 rounded-lg">동맹 제의 <span class="block text-[10px] font-normal opacity-80">${ac>0?'성공률 '+ac+'%':ar}</span></button>`}
+     <button onclick="dip('tribute','${n}')" class="bg-amber-950 hover:bg-amber-900 border border-amber-800 text-amber-200 p-2 rounded-lg">조공 요구 <span class="block text-[10px] font-normal opacity-80">성공률 ${tc}% (적 자원 강탈)</span></button>
+     <button onclick="dip('spy','${n}')" class="col-span-2 bg-purple-950 hover:bg-purple-900 border border-purple-800 text-purple-200 p-2 rounded-lg">책사 파견 (65%) <span class="block text-[10px] font-normal opacity-80">${spyTxt}</span></button>
     </div>
    </div>`;
   }).join('')||'<p class="text-stone-400 text-center py-6 text-sm">남은 적국이 없습니다.</p>';
