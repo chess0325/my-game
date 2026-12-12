@@ -1716,7 +1716,7 @@ const stEl=document.createElement('style');
 stEl.textContent='input.trp-in::-webkit-outer-spin-button,input.trp-in::-webkit-inner-spin-button{-webkit-appearance:none;margin:0}input.trp-in{-moz-appearance:textfield}';
 document.head.appendChild(stEl);
 
-const W=1200,H=675,GW=300,GH=169,GN=GW*GH,SX=W/GW,SY=H/GH;
+const W=1200,H=675,HR=2,RW=W*HR,RH=H*HR,GW=300,GH=169,GN=GW*GH,SX=W/GW,SY=H/GH;
 const CN=['북풍국','서라국','남월국'];
 const CI_MAP={'북풍국':0,'서라국':1,'남월국':2};
 const SEAS_NM=['춘계 (봄)','하계 (여름)','추계 (가을)','동계 (겨울)'];
@@ -1962,13 +1962,15 @@ const SRC_PATCHES=[
 function getSrcCanvas(){
  if(SRC_CV)return SRC_CV;
  if(!IMG_OK)return null;
- const cv=document.createElement('canvas');cv.width=W;cv.height=H;
- cv.getContext('2d').drawImage(MAP_IMG,0,0,W,H);
+ const cv=document.createElement('canvas');cv.width=RW;cv.height=RH;
+ const x=cv.getContext('2d');
+ x.imageSmoothingEnabled=true;x.imageSmoothingQuality='high';
+ x.drawImage(MAP_IMG,0,0,RW,RH);
  SRC_CV=cv;return cv;
 }
 function stampFeathered(dstCtx,srcCv,rect,dx,dy,dw,dh,innerStop,flipX){
  const [sx,sy,sw,sh]=rect;
- const pw=Math.max(4,Math.round(dw)),ph=Math.max(4,Math.round(dh));
+ const pw=Math.max(4,Math.round(dw*HR)),ph=Math.max(4,Math.round(dh*HR));
  if(!_pCv)_pCv=document.createElement('canvas');
  if(_pCv.width<pw)_pCv.width=pw;
  if(_pCv.height<ph)_pCv.height=ph;
@@ -1977,8 +1979,8 @@ function stampFeathered(dstCtx,srcCv,rect,dx,dy,dw,dh,innerStop,flipX){
  pg.globalCompositeOperation='source-over';
  pg.clearRect(0,0,pw,ph);
  if(flipX){pg.translate(pw,0);pg.scale(-1,1)}
- pg.imageSmoothingEnabled=true;
- pg.drawImage(srcCv,sx,sy,sw,sh,0,0,pw,ph);
+ pg.imageSmoothingEnabled=true;pg.imageSmoothingQuality='high';
+ pg.drawImage(srcCv,sx*HR,sy*HR,sw*HR,sh*HR,0,0,pw,ph);
  pg.restore();
  pg.save();
  pg.globalCompositeOperation='destination-in';
@@ -1991,13 +1993,14 @@ function stampFeathered(dstCtx,srcCv,rect,dx,dy,dw,dh,innerStop,flipX){
  pg.fillStyle=rg;
  pg.fillRect(-r,-r,r*2,r*2);
  pg.restore();
- dstCtx.drawImage(_pCv,0,0,pw,ph,dx-pw/2,dy-ph/2,pw,ph);
+ dstCtx.drawImage(_pCv,0,0,pw,ph,dx*HR-pw/2,dy*HR-ph/2,pw,ph);
 }
 function getBiomeCanvas(ci){
  if(BIOME_CV[ci])return BIOME_CV[ci];
  const srcCv=getSrcCanvas();if(!srcCv)return null;
- const cv=document.createElement('canvas');cv.width=W;cv.height=H;
+ const cv=document.createElement('canvas');cv.width=RW;cv.height=RH;
  const g=cv.getContext('2d'),P=SRC_PATCHES[ci],rng=mkRng(1009+ci*7919);
+ g.imageSmoothingEnabled=true;g.imageSmoothingQuality='high';
 
  // 1) 원화 기저 지형 패치 (빈틈 없는 매끄러운 바탕)
  for(let y=-20;y<=H+40;y+=74)for(let x=-20;x<=W+40;x+=102){
@@ -2100,18 +2103,20 @@ function traceSmoothBorders(cur,orig,land){
  return res;
 }
 
-// ── 오프스크린 합성 캐시 ──
+// ── 오프스크린 합성 캐시 (고해상도 2400x1350) ──
 let _mCv=null,_tCv=null,_compCv=null,_islCv=null;
 function getOff(){
  if(!_mCv){_mCv=document.createElement('canvas');_mCv.width=GW;_mCv.height=GH}
- if(!_tCv){_tCv=document.createElement('canvas');_tCv.width=W;_tCv.height=H}
- if(!_compCv){_compCv=document.createElement('canvas');_compCv.width=W;_compCv.height=H}
+ if(!_tCv){_tCv=document.createElement('canvas');_tCv.width=RW;_tCv.height=RH}
+ if(!_compCv){_compCv=document.createElement('canvas');_compCv.width=RW;_compCv.height=RH}
  if(!_islCv){
-  _islCv=document.createElement('canvas');_islCv.width=W;_islCv.height=H;
+  _islCv=document.createElement('canvas');_islCv.width=RW;_islCv.height=RH;
   const ig=_islCv.getContext('2d');
+  ig.save();ig.scale(HR,HR);
   ig.fillStyle='#fff';ig.beginPath();
   ISLAND_POLY.forEach(([x,y],i)=>{if(i)ig.lineTo(x,y);else ig.moveTo(x,y)});
   ig.closePath();ig.fill();
+  ig.restore();
  }
  return[_mCv,_tCv,_compCv,_islCv];
 }
@@ -2119,7 +2124,6 @@ function buildFactionMask(mCv,tCv,islCv,cur,ci,onlyConquered,orig,land){
  const mx=mCv.getContext('2d'),tx=tCv.getContext('2d');
  const im=mx.createImageData(GW,GH),d=im.data;let cnt=0;
  if(onlyConquered){
-  // 점령지 + 승자 본토와 맞닿은 구 국경 2셀을 함께 덮어 옛 국경선을 깨끗하게 제거
   const flag=new Uint8Array(GN);
   for(let i=0;i<GN;i++)if(land[i]&&cur[i]===ci&&orig[i]!==ci){flag[i]=1;cnt++}
   if(!cnt)return false;
@@ -2134,15 +2138,16 @@ function buildFactionMask(mCv,tCv,islCv,cur,ci,onlyConquered,orig,land){
   if(!cnt)return false;
  }
  mx.putImageData(im,0,0);
- tx.save();tx.globalCompositeOperation='source-over';tx.clearRect(0,0,W,H);tx.imageSmoothingEnabled=true;
- try{tx.filter='blur(3.5px)'}catch(e){}
- tx.drawImage(mCv,0,0,W,H);
+ tx.save();tx.setTransform(1,0,0,1,0,0);
+ tx.globalCompositeOperation='source-over';tx.clearRect(0,0,RW,RH);
+ tx.imageSmoothingEnabled=true;tx.imageSmoothingQuality='high';
+ try{tx.filter='blur('+(2.5*HR)+'px)'}catch(e){}
+ tx.drawImage(mCv,0,0,RW,RH);
  try{tx.filter='none'}catch(e){}
- // 해안선 밖 바다로 절대 넘치지 않도록 대륙 마스크로 절단
  tx.globalCompositeOperation='destination-in';
- tx.drawImage(islCv,0,0);
+ tx.drawImage(islCv,0,0,RW,RH);
  if(onlyConquered){
-  // 6대 전략 거점 원형 광장은 원화 유지 (거점 점령 시 별도 깔끔하게 채색)
+  tx.scale(HR,HR);
   tx.globalCompositeOperation='destination-out';
   Object.keys(MSHP).forEach(k=>{
    const s=MSHP[k];
@@ -2157,13 +2162,16 @@ function buildFactionMask(mCv,tCv,islCv,cur,ci,onlyConquered,orig,land){
 
 function drawStratMap(force){
  const cv=document.getElementById('mapCv');if(!cv||!S)return;
+ if(cv.width!==RW||cv.height!==RH){cv.width=RW;cv.height=RH}
  const dst=cv.getContext('2d');
  if(!IMG_OK){
+  dst.save();dst.setTransform(HR,0,0,HR,0,0);
   dst.clearRect(0,0,W,H);dst.fillStyle='#0d131d';dst.fillRect(0,0,W,H);
   dst.fillStyle='#e2e8f0';dst.font='700 22px "Noto Sans KR",sans-serif';dst.textAlign='center';
   dst.fillText(IMG_ERR?'지도 이미지를 찾지 못했습니다 ('+IMG_NAME+')':'전략 지도 불러오는 중...',W/2,H/2-14);
   dst.fillStyle='#94a3b8';dst.font='400 15px "Noto Sans KR",sans-serif';
   dst.fillText('우측 상단 [⚙️ 설정] → [🖼 지도 이미지 선택]에서 지도 파일을 직접 지정할 수 있습니다.',W/2,H/2+20);
+  dst.restore();
   return;
  }
  const rawMode=!!S.mRaw,TC=computeTerritory();
@@ -2173,8 +2181,10 @@ function drawStratMap(force){
  if(force||COMP_KEY!==cKey){
   COMP_KEY=cKey;
   const ctx=compCv.getContext('2d'),G=initGrid(),cur=TC.cur;
+  ctx.setTransform(1,0,0,1,0,0);
   ctx.globalCompositeOperation='source-over';ctx.globalAlpha=1;
-  ctx.drawImage(MAP_IMG,0,0,W,H);
+  ctx.imageSmoothingEnabled=true;ctx.imageSmoothingQuality='high';
+  ctx.drawImage(MAP_IMG,0,0,RW,RH);
 
   if(!rawMode){
    // 1) 빼앗은 땅을 승자 국가의 실제 지형·숲·밭·건물 일러스트로 교체
@@ -2183,14 +2193,14 @@ function drawStratMap(force){
     const biome=getBiomeCanvas(ci);
     if(!biome)continue;
     const tx=tCv.getContext('2d');
-    tx.save();
+    tx.save();tx.setTransform(1,0,0,1,0,0);
     tx.globalCompositeOperation='source-in';
-    tx.drawImage(biome,0,0);
+    tx.drawImage(biome,0,0,RW,RH);
     tx.restore();
-    ctx.save();
+    ctx.save();ctx.setTransform(1,0,0,1,0,0);
     ctx.globalCompositeOperation='source-over';
     ctx.globalAlpha=1;
-    ctx.drawImage(tCv,0,0);
+    ctx.drawImage(tCv,0,0,RW,RH);
     ctx.restore();
    }
 
@@ -2202,45 +2212,40 @@ function drawStratMap(force){
      p2.moveTo(pts[0][0],pts[0][1]);
      for(let i=1;i<pts.length;i++)p2.lineTo(pts[i][0],pts[i][1]);
     });
-    // 어두운 외곽 음영
-    ctx.save();
+    ctx.save();ctx.setTransform(HR,0,0,HR,0,0);
     ctx.lineCap='round';ctx.lineJoin='round';
     ctx.strokeStyle='rgba(10,16,26,.55)';ctx.lineWidth=8;ctx.stroke(p2);
     ctx.restore();
-    // a 국가 쪽 컬러 리본 & b 국가 쪽 컬러 리본
     [a,b].forEach(ci=>{
      if(!buildFactionMask(mCv,tCv,islCv,cur,ci,false,G.orig,G.land))return;
      const tx=tCv.getContext('2d');
-     tx.save();
+     tx.save();tx.setTransform(HR,0,0,HR,0,0);
      tx.globalCompositeOperation='source-in';
      tx.lineCap='round';tx.lineJoin='round';
      tx.strokeStyle=PAL[CN[ci]].ring;tx.lineWidth=7.5;
      tx.stroke(p2);
      tx.restore();
-     ctx.save();ctx.globalAlpha=.92;ctx.drawImage(tCv,0,0);ctx.restore();
+     ctx.save();ctx.setTransform(1,0,0,1,0,0);ctx.globalAlpha=.92;ctx.drawImage(tCv,0,0,RW,RH);ctx.restore();
     });
-    // 중앙 미세 구분선
-    ctx.save();
+    ctx.save();ctx.setTransform(HR,0,0,HR,0,0);
     ctx.lineCap='round';ctx.lineJoin='round';
     ctx.strokeStyle='rgba(255,255,255,.42)';ctx.lineWidth=1.1;ctx.stroke(p2);
     ctx.restore();
    });
   }
 
-  // 3) 전략 거점 점령 시 깔끔한 동그라미 테두리 + 건물 지붕 색상 변환 (흐릿한 번짐 제거)
+  // 3) 전략 거점 점령 시 깔끔한 동그라미 테두리 + 건물 지붕 색상 변환
   Object.keys(MSHP).forEach(k=>{
    const owner=S.sh[k]&&S.sh[k].owner;if(!owner||!PAL[owner])return;
    const st=MSHP[k],pal=PAL[owner];
-   // 건물 부위만 깔끔하게 색상 전환 (source-over 흐림 없음)
-   ctx.save();
+   ctx.save();ctx.setTransform(HR,0,0,HR,0,0);
    ctx.beginPath();ctx.ellipse(st.bx,st.by,st.brx*.92,st.bry*.88,0,0,Math.PI*2);ctx.clip();
    ctx.globalCompositeOperation='color';ctx.globalAlpha=.72;ctx.fillStyle=pal.hue;
    ctx.fillRect(st.bx-st.brx,st.by-st.bry,st.brx*2,st.bry*2);
    ctx.globalCompositeOperation='multiply';ctx.globalAlpha=.26;ctx.fillStyle=pal.mul;
    ctx.fillRect(st.bx-st.brx,st.by-st.bry,st.brx*2,st.bry*2);
    ctx.restore();
-   // 원형 광장 동그라미 테두리
-   ctx.save();
+   ctx.save();ctx.setTransform(HR,0,0,HR,0,0);
    ctx.beginPath();ctx.ellipse(st.cx,st.cy,st.rx,st.ry,0,0,Math.PI*2);
    ctx.strokeStyle='rgba(8,12,20,.78)';ctx.lineWidth=7;ctx.stroke();
    ctx.strokeStyle=pal.ring;ctx.lineWidth=4;ctx.stroke();
@@ -2248,9 +2253,11 @@ function drawStratMap(force){
    ctx.restore();
   });
  }
- dst.clearRect(0,0,W,H);dst.drawImage(compCv,0,0);
+ dst.setTransform(1,0,0,1,0,0);
+ dst.clearRect(0,0,RW,RH);
+ dst.imageSmoothingEnabled=true;dst.imageSmoothingQuality='high';
+ dst.drawImage(compCv,0,0,RW,RH);
 }
-
 // ── 지도 16:9 자동 맞춤 (창을 열어도 절대 가리지 않음) ──
 let _ro=null;
 function fitMapBox(){
