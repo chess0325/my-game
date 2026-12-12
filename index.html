@@ -1708,6 +1708,327 @@ window.bgmStart=bgmStart;window.bgmStop=bgmStop;
 })();
 </script>
  <script>
+// ═══ 패치 5 : 적대감 제거 · 외교/책사 개편 · 인간형 전략 AI ═══
+(function(){
+// 1) AI 성벽 강화까지 반영하는 전투력 계산
+calc=function(c,t,def,site){
+ let A=0,D=0;const o=c&&CO[c]?own(c):[];
+ const iron=o.includes('북방 한철 광산'),merc=o.includes('동부 용병 주둔지'),fort=o.includes('남월 천연 요새'),ice=o.includes('빙하 전초지');
+ K.forEach(k=>{const n=t[k];if(n<=0)return;let a=UN[k].a,d=UN[k].d;
+  if(c==='북풍국'&&k==='cavalry'){a*=1.2;d*=1.2}
+  if(c==='서라국'&&k==='bow'){a*=1.2;d*=1.2}
+  if(c==='남월국'&&(k==='shield'||k==='spear'))d*=1.2;
+  if(c==='서라국')d*=.95;
+  if(iron&&(k==='spear'||k==='shield'))d*=1.1;
+  if(ice&&(k==='bow'||k==='cavalry'))d*=1.1;
+  if(merc&&(k==='infantry'||k==='cavalry'))a*=1.1;
+  A+=a*n;D+=d*n});
+ if(fort)D*=1.1;
+ let cp=def?A*.8+D*1.2:A*1.2+D*.8;
+ if(def)cp*=site==='남월 천연 요새'?1.35:1.15;
+ const iv=c===S.pc?S.inv:(S.nd&&S.nd[c]&&S.nd[c].inv);
+ if(def&&!site&&iv&&iv.wall)cp*=1+.05*iv.wall;
+ return cp/10;
+};
+
+// 2) 외교 확률 계산 (적대감 없이 세력 균형·군사력·최근 교전만 반영)
+window.allyReason=function(t){
+ if(!S||!S.nd[t]||!S.nd[t].alive)return '멸망';
+ if(S.coalition)return '반패권 동맹 중';
+ if(S.al[S.pc])return '이미 동맹 중';
+ const br=(S.cd&&S.cd[t+'_br'])||0;
+ if(br>S.turn)return (br-S.turn)+'턴 후 가능';
+ return '';
+};
+window.allyChance=function(t){
+ if(allyReason(t))return 0;
+ const e=S.nd[t],on=alive().find(x=>x!==t),oe=on&&S.nd[on];
+ let ch=55;
+ if(oe&&tot(oe.t)>tot(e.t)*1.1)ch+=18;
+ if(oe&&oe.land>S.pd.land*1.1&&oe.land>e.land*1.1)ch+=15;
+ if(S.pd.land>e.land*1.2)ch-=25;
+ if(tot(S.pd.t)>tot(e.t)*1.35)ch-=10;
+ if(((S.cd&&S.cd[t+'_atk'])||0)>S.turn)ch-=25;
+ return Math.max(15,Math.min(90,Math.round(ch)));
+};
+window.tribChance=function(t){
+ if(!S||!S.nd[t]||!S.nd[t].alive)return 0;
+ const e=S.nd[t],mp=calc(S.pc,S.pd.t,false,null),ep=calc(t,e.t,true,null),r=mp/(ep||1);
+ let ch=45+(r-1)*40+(e.land<=50000?15:0)-(S.al[S.pc]===t?15:0);
+ return Math.max(20,Math.min(85,Math.round(ch)));
+};
+
+// 3) 외교 행동 (동맹 확률·5턴 재동맹 쿨타임 / 실자원 조공 강탈 / 전술 책사 파견)
+dip=function(a,t){
+ if(S.hold)return M(HM);
+ const e=S.nd[t];if(!e||!e.alive)return M('존재하지 않는 국가입니다.');
+ if(a==='ally'){const rs=allyReason(t);if(rs)return M('동맹 제의 불가: '+rs)}
+ S.un=null;
+ const p=clone(),pen=hasSh('중원 황금상단')?.5:1,r=Math.random()*100;
+ if(a==='ally'){
+  const ch=allyChance(t);
+  if(r<ch){
+   S.al[S.pc]=t;S.al[t]=S.pc;if(S.tg==='@'+t)S.tg='';
+   log('동맹 결성',t+'와(과) 불가침 동맹을 맺었습니다. (성사 확률 '+ch+'%)','d');
+  }else{
+   log('동맹 제의 거절',t+'이(가) 이해관계가 맞지 않는다며 동맹을 거절했습니다. (성사 확률 '+ch+'%)','c');
+  }
+ }else if(a==='break'){
+  delete S.al[S.pc];delete S.al[t];
+  S.cd[t+'_br']=S.turn+5;S.cd[t+'_atk']=S.turn+4;S.cd[t]=0;
+  p.min=Math.max(0,p.min-10);
+  log('동맹 파기','배신으로 '+t+'와(과)의 동맹을 파기했습니다! (민심 -10, 5턴간 재동맹 불가)','c');
+ }else if(a==='tribute'){
+  const ch=tribChance(t);
+  if(r<ch){
+   const g=Math.min(e.gold,4500),f=Math.min(e.food,3000),pg=Math.max(g,2000),pf=Math.max(f,1500);
+   e.gold-=g;e.food-=f;p.gold+=pg;p.food+=pf;
+   log('조공 강요 성공',t+'을(를) 무력으로 압박해 금화 +'+fmt(pg)+', 군량 +'+fmt(pf)+'을 받아냈습니다. (적 국고 -'+fmt(g)+', 군량 -'+fmt(f)+' · 확률 '+ch+'%)','d');
+  }else{
+   const ml=Math.floor(5*pen);
+   p.min=Math.max(0,p.min-ml);S.cd[t+'_atk']=S.turn+3;
+   log('조공 강요 실패',t+'이(가) 요구를 거절했습니다. (민심 -'+ml+(pen<1?', 황금상단 감면':'')+')','c');
+  }
+ }else{
+  if(r<65){
+   if(S.pc==='북풍국'){
+    const g=Math.min(e.gold,5000),pg=Math.max(g,2500);
+    e.gold-=g;p.gold+=pg;S.cd[t]=Math.max(S.cd[t]||0,S.turn+2);
+    log('책사 파견 (묵요)',t+'의 국고를 털어 금화 +'+fmt(pg)+' (적 -'+fmt(g)+')을 탈취하고 군령을 교란해 2턴간 침공을 지연시켰습니다.','d');
+   }else if(S.pc==='서라국'){
+    p.min=Math.min(100,p.min+15);p.gold+=2500;
+    log('책사 파견 (은수)','여론전과 상권 장악으로 아군 민심 +15, 금화 +2,500을 확보했습니다.','d');
+   }else{
+    const f=Math.min(e.food,5000),pf=Math.max(f,2500);let des=0;
+    e.food-=f;p.food+=pf;
+    K.forEach(k=>{const l=Math.floor(e.t[k]*.05);e.t[k]-=l;des+=l});
+    log('책사 파견 (진유)',t+'의 보급선을 끊어 군량 +'+fmt(pf)+' (적 -'+fmt(f)+')을 가로채고 적 병력 '+fmt(des)+'명의 탈영을 유도했습니다.','d');
+   }
+  }else{
+   const gl=Math.floor(2000*pen);
+   p.gold=Math.max(0,p.gold-gl);S.cd[t+'_atk']=S.turn+3;
+   log('책사 파견 발각','사절단이 붙잡혀 금화 '+fmt(gl)+'을 빼앗겼습니다.'+(pen<1?' (황금상단 감면)':''),'c');
+  }
+ }
+ endTurn(p);
+};
+
+// 4) AI 외교 제안 응답 & 턴 전황 보고서 (적대감 표기 제거)
+ansDp=function(ok){
+ const d=S.dp,n=d.from,p=S.pd;S.dp=null;
+ if(d.type==='ally'){
+  if(ok){S.al[S.pc]=n;S.al[n]=S.pc;if(S.tg==='@'+n)S.tg='';log('동맹 수락',n+'와(과) 불가침 동맹을 맺었습니다.','d')}
+  else log('동맹 거절',n+'의 동맹 제의를 거절했습니다.','d');
+ }else if(ok){
+  p.gold-=3000;p.food-=2000;S.nd[n].gold+=3000;S.nd[n].food+=2000;
+  S.cd[n]=Math.max(S.cd[n]||0,S.turn+3);
+  log('조공 납부',n+'에 금화 3,000, 군량 2,000을 바쳐 3턴간 침공을 막았습니다.','d');
+ }else{
+  S.cd[n]=0;S.cd[n+'_atk']=S.turn+3;
+  log('조공 거부',n+'의 요구를 거부했습니다. 상대가 무력 침공을 노릴 수 있습니다.','c');
+ }
+ nextStep();
+};
+trpHTML=function(){
+ if(!S||!S.trp)return '';
+ const rt=S.trp,evs=S.logs.filter(l=>l.t===rt&&l.title!=='턴 종료 현황').slice().reverse();
+ const wc=w=>CO[w]?CO[w].hx:'#a8a29e';
+ const totL=S.pd.land+alive().reduce((s,n)=>s+S.nd[n].land,0)||1;
+ const cards=Object.keys(CO).map(c=>{
+  const isMe=c===S.pc,d=isMe?S.pd:S.nd[c],al=isMe||d.alive,iv=isMe?S.inv:(d.inv||{farm:0,com:0,wall:0});
+  const pct=al?Math.round(d.land/totL*100):0;
+  return `<div class="bg-stone-950/90 border ${isMe?'border-amber-600/70':'border-stone-800'} rounded-xl p-3 text-xs"><div class="flex justify-between items-center font-bold text-sm mb-1 ${CO[c].cl}"><span>${c}${isMe?' (나)':''}</span><span>${!al?'<span class="text-stone-500 text-xs">멸망</span>':S.al[S.pc]===c?'<span class="text-[11px] bg-blue-900 text-blue-200 px-1.5 py-0.5 rounded">동맹</span>':(!isMe&&S.coalition)?'<span class="text-[11px] bg-red-950 text-red-300 px-1.5 py-0.5 rounded">반패권</span>':''}</span></div>${al?`<div class="space-y-1 text-stone-300"><div class="flex justify-between"><span class="text-stone-400">영토</span><b>${fmt(d.land)} km² (${pct}%)</b></div><div class="flex justify-between"><span class="text-stone-400">본국 / 수비병</span><b>${fmt(tot(d.t))} / ${fmt(gar(c))}명</b></div>${isMe?`<div class="flex justify-between"><span class="text-stone-400">금화 · 군량 · 민심</span><b class="text-amber-300">${fmt(d.gold)} · ${fmt(d.food)} · ${d.min}</b></div>`:`<div class="flex justify-between"><span class="text-stone-400">침공위험 · 시설</span><b class="text-red-300">${S.coalition?'협공':Math.round(invChance(c)*100)+'%'} <span class="text-stone-400 font-normal">· 농${iv.farm} 상${iv.com} 성${iv.wall}</span></b></div>`}<div class="text-[11px] text-stone-400 pt-1 border-t border-stone-800/80 truncate">거점: ${own(c).join(', ')||'없음'}</div></div>`:'<div class="text-stone-500 py-4 text-center">영토가 소멸하여 멸망했습니다.</div>'}</div>`;
+ }).join('');
+ const evList=evs.map(l=>`<div class="border-l-4 p-2.5 rounded-r bg-stone-950/80 ${LS[l.ty]}"><div class="font-bold text-sm"><span class="text-[11px] px-1.5 py-0.5 rounded mr-1.5 align-middle" style="background:${wc(l.who)}33;color:${wc(l.who)}">${l.who}${l.who===S.pc?' (나)':''}</span>${l.title}</div><div class="text-[11px] text-stone-400 mb-0.5">${rp(l)}</div><div class="whitespace-pre-line text-xs sm:text-sm leading-relaxed text-stone-200">${l.desc}</div></div>`).join('')||'<p class="text-stone-500 text-sm text-center py-4">특이 사항이 없었습니다.</p>';
+ return `<div class="fixed inset-0 bg-black/85 z-[58] flex items-center justify-center p-3 overflow-y-auto"><div class="bg-stone-900 border-2 border-amber-600/90 rounded-2xl p-4 sm:p-5 w-full max-w-3xl my-auto shadow-2xl fadein"><div class="flex justify-between items-center border-b border-stone-700 pb-3 mb-3"><div><h2 class="text-xl sm:text-2xl font-black text-amber-400">📜 제 ${rt} 턴 전황 보고서</h2><p class="text-xs text-stone-400 mt-0.5">${CH[CO[S.pc].adv].i} 책사 ${CO[S.pc].adv} · ${CH[CO[S.pc].gen].i} 대장군 ${CO[S.pc].gen}의 턴 결산 보고</p></div><button onclick="S.trp=null;R()" class="px-3 py-1 bg-stone-800 hover:bg-stone-700 rounded text-sm">닫기 ✕</button></div><div class="mb-3"><div class="text-xs font-bold text-amber-300 mb-1.5">🚩 천하 삼국 국력 현황</div><div class="grid sm:grid-cols-3 gap-2">${cards}</div></div><div class="mb-4"><div class="text-xs font-bold text-amber-300 mb-1.5">📋 제 ${rt} 턴 주요 사건 및 각국 동향 (${evs.length}건)</div><div class="max-h-64 sm:max-h-72 overflow-y-auto space-y-2 pr-1">${evList}</div></div><button onclick="S.trp=null;R()" class="w-full py-3 bg-amber-700 hover:bg-amber-600 rounded-xl font-black text-base sm:text-lg transition">다음 턴으로 (제 ${S.turn} 턴) ▶</button></div></div>`;
+};
+
+// 전투 직후 최근 교전 기억 및 일관된 재정비 쿨타임 기록
+const _origCommit5=commitBattle;
+commitBattle=function(bt){
+ if(S&&bt&&bt.ctx){
+  if(bt.mode==='sortie'&&bt.ctx.ow&&S.nd[bt.ctx.ow])S.cd[bt.ctx.ow+'_atk']=S.turn+4;
+  else if(bt.mode==='raid'&&bt.ctx.n)S.cd[bt.ctx.n]=Math.max(S.cd[bt.ctx.n]||0,S.turn+3);
+ }
+ return _origCommit5.apply(this,arguments);
+};
+
+// 5) 전략 AI 보조 함수군 (상성 분석 · 맞춤 편성 · 식량 안전선 · 거점 가치)
+function aiInvOf(e){return e.inv||(e.inv={farm:0,com:0,wall:0})}
+function aiFoodRunway(n,e){
+ const iv=aiInvOf(e),up=Math.max(1,(tot(e.t)+gar(n)*.5)*UPK);
+ const inc=Math.floor(2000*DF[S.df].ai)+(own(n).includes('서라 대곡창')?2000:0)+iv.farm*700;
+ return inc>=up?99:e.food/Math.max(1,up-inc);
+}
+function aiUnitScore(c,k,enemyT,def){
+ let a=UN[k].a,d=UN[k].d;
+ if(c==='북풍국'&&k==='cavalry'){a*=1.2;d*=1.2}
+ if(c==='서라국'&&k==='bow'){a*=1.2;d*=1.2}
+ if(c==='남월국'&&(k==='shield'||k==='spear'))d*=1.2;
+ if(c==='서라국')d*=.95;
+ const o=own(c);
+ if(o.includes('북방 한철 광산')&&(k==='spear'||k==='shield'))d*=1.1;
+ if(o.includes('빙하 전초지')&&(k==='bow'||k==='cavalry'))d*=1.1;
+ if(o.includes('동부 용병 주둔지')&&(k==='infantry'||k==='cavalry'))a*=1.1;
+ const base=def?(a*.8+d*1.2):(a*1.2+d*.8),et=tot(enemyT)||0;
+ let ctr=1;
+ if(et>0)WK.forEach(([x,y,w])=>{if(x===k)ctr+=w*(enemyT[y]/et)*1.6;if(y===k)ctr-=w*(enemyT[x]/et)*1.05});
+ return Math.max(.2,base*Math.max(.35,ctr));
+}
+function aiPickStrike(n,enemyT,frac){
+ const e=S.nd[n],have=tot(e.t),need=Math.max(1,Math.floor(have*frac)),out=z();
+ if(!have)return out;
+ const ord=K.slice().sort((a,b)=>aiUnitScore(n,b,enemyT,false)-aiUnitScore(n,a,enemyT,false));
+ let cur=0;
+ ord.forEach(k=>{
+  if(cur>=need||!e.t[k])return;
+  const take=Math.min(Math.floor(e.t[k]*.85),need-cur);
+  out[k]+=take;cur+=take;
+ });
+ if(cur<need){
+  ord.forEach(k=>{
+   if(cur>=need)return;
+   const rem=e.t[k]-out[k];if(rem<=0)return;
+   const take=Math.min(rem,need-cur);
+   out[k]+=take;cur+=take;
+  });
+ }
+ return out;
+}
+function aiPlanAttack(n,enemyT,enemyOwner,site,minF,maxF,wantWP){
+ const e=S.nd[n],fcMul=own(n).includes('서라 대곡창')?.9:1,maxAff=Math.floor((e.food*.78)/(FC*fcMul));
+ if(maxAff<400||tot(e.t)<600)return{send:z(),wp:0};
+ const mB=enemyOwner===S.pc?mor():1;
+ if(tot(enemyT)===0){
+  const f=Math.min(maxF,Math.max(.18,1000/(tot(e.t)||1)));
+  let s=aiPickStrike(n,enemyT,f);
+  if(tot(s)>maxAff)s=part(s,maxAff/(tot(s)||1));
+  return{send:s,wp:tot(s)>=300?100:0};
+ }
+ const steps=[minF,(minF+maxF)/2,maxF];
+ let best={send:z(),wp:0};
+ for(const f of steps){
+  let s=aiPickStrike(n,enemyT,f);
+  if(tot(s)>maxAff)s=part(s,maxAff/(tot(s)||1));
+  if(tot(s)<400)continue;
+  const wp=winP(n,s,enemyOwner,enemyT,site,1,mB);
+  best={send:s,wp};
+  if(wp>=wantWP)break;
+ }
+ return best;
+}
+function aiShVal(n,h,e){
+ let v=10;const rw=aiFoodRunway(n,e);
+ if(h==='서라 대곡창')v+=rw<5?18:10;
+ else if(h==='중원 황금상단')v+=e.gold<10000?16:11;
+ else if(h==='동부 용병 주둔지')v+=13;
+ else if(h==='남월 천연 요새')v+=11;
+ else if(h==='북방 한철 광산')v+=9;
+ else if(h==='빙하 전초지')v+=7;
+ return v;
+}
+function aiEvalPlayer(n,raidedSet,allowCap){
+ const e=S.nd[n];let best=null;
+ const phs=own(S.pc).filter(h=>!raidedSet||!raidedSet.has(h));
+ phs.forEach(h=>{
+  const s=S.sh[h],pl=aiPlanAttack(n,s.t,S.pc,h,.32,.62,72);
+  if(tot(pl.send)<300)return;
+  const empty=tot(s.t)<500,sc=pl.wp+(empty?22:0)+aiShVal(n,h,e);
+  if(!best||sc>best.sc)best={type:'sh',target:h,send:pl.send,wp:pl.wp,empty,sc};
+ });
+ if(allowCap!==false){
+  const pl=aiPlanAttack(n,S.pd.t,S.pc,null,.5,.68,62);
+  if(tot(pl.send)>=1200){
+   const sc=pl.wp+10+(S.pd.land<=35000?18:0);
+   if(!best||sc>best.sc)best={type:'cap',target:S.pc,send:pl.send,wp:pl.wp,empty:false,sc};
+  }
+ }
+ return best;
+}
+
+// 6) 순수 전략 기반 침공 확률 (승률 · 빈집 · 선두 견제 · 식량 여유)
+invChance=function(n){
+ const e=S.nd[n];
+ if(!e||!e.alive||tot(e.t)<2500||(S.cd[n]||0)>S.turn)return 0;
+ const fcMul=own(n).includes('서라 대곡창')?.9:1;
+ if(e.food<tot(e.t)*.35*FC*fcMul)return 0;
+ const best=aiEvalPlayer(n,null,true);
+ if(!best)return 0;
+ if(S.al[S.pc]===n){
+  return(tot(e.t)>tot(S.pd.t)*1.4&&best.wp>=68)?.05:0;
+ }
+ if(S.coalition)return best.wp>=35?.85:.35;
+ if(best.wp<40&&!best.empty)return 0;
+ let ch=best.wp>=75?.55:best.wp>=62?.35:best.wp>=50?.18:best.wp>=40?.08:.05;
+ if(best.empty)ch+=.25;
+ if(S.pd.land>e.land*1.15)ch+=.12;
+ if(((S.cd&&S.cd[n+'_atk'])||0)>S.turn)ch+=.12;
+ if(aiFoodRunway(n,e)<2.5)ch*=.3;
+ return Math.max(0,Math.min(.85,ch*DF[S.df].inv));
+};
+
+// 7) 맞춤 편성 병력을 사용하는 거점 기습
+raid=function(n,hh,customSend){
+ const e=S.nd[n],s=S.sh[hh];
+ const send=(customSend&&tot(customSend)>0)?customSend:part(e.t,.6);
+ const fcMul=own(n).includes('서라 대곡창')?.9:1;
+ e.food=Math.max(0,e.food-Math.floor(tot(send)*FC*fcMul));
+ const a=calc(n,send,false,null)*cb(send,s.t),d=calc(S.pc,s.t,true,hh)*cb(s.t,send);
+ const nmA={n,g:CO[n].gen,s:CO[n].adv},nmB={n:S.pc,g:CO[S.pc].gen,s:CO[S.pc].adv},gb=tl(s.t),b0={...s.t};
+ startBattle({title:'거점 방어전 · '+hh,mode:'raid',oA:n,A0:send,oB:S.pc,B0:b0,site:hh,mA:1,mB:mor(),nA:nmA,nB:nmB,playerSide:'B',ctx:{n,hh,send,gb,b0,a,d}});
+};
+
+// 8) AI 상성 맞춤 징집 · 내정 개발 · 타국 멸망 처리
+function aiSmartDraft(n,e,threatT,urgent){
+ const iv=aiInvOf(e),hasIron=own(n).includes('북방 한철 광산'),dcMul=hasIron?.9:1;
+ const incF=Math.floor(2000*DF[S.df].ai)+(own(n).includes('서라 대곡창')?2000:0)+iv.farm*700;
+ const maxTot=Math.floor((e.food/3.2+incF)/UPK-gar(n)*.5);
+ const maxAdd=urgent?Math.max(800,maxTot-tot(e.t)):(maxTot-tot(e.t));
+ if(maxAdd<300||e.gold<2500)return false;
+ const ranked=K.slice().sort((a,b)=>(aiUnitScore(n,b,threatT,false)/UN[b].c)-(aiUnitScore(n,a,threatT,false)/UN[a].c));
+ const picks=ranked.slice(0,3),wts=[.52,.33,.15];
+ const budget=Math.min(e.gold*.8,urgent?18000:13500);
+ let spent=0,added=0;const rec=z();
+ picks.forEach((k,i)=>{
+  const c=UN[k].c*dcMul,want=Math.floor((budget*wts[i])/c);
+  const cnt=Math.max(0,Math.min(want,Math.floor(maxAdd*wts[i]+150)));
+  if(cnt>0&&spent+cnt*c<=e.gold){rec[k]+=cnt;e.t[k]+=cnt;spent+=cnt*c;added+=cnt}
+ });
+ if(!added)return false;
+ e.gold=Math.max(0,e.gold-Math.round(spent));
+ log(S.coalition?'반패권 동맹 병력 증강':'전략 병력 징집','적 전력에 대비해 금화 '+fmt(spent)+'을 들여 '+fmt(added)+'명 ['+tl(rec)+']을 모집했습니다.'+(hasIron?' (광산 할인)':'')+' (본국 '+fmt(tot(e.t))+'명)','n',n);
+ return true;
+}
+function aiInvest(n,e,k){
+ const iv=aiInvOf(e),cost=6000*(iv[k]+1);
+ if(iv[k]>=5||e.gold<cost)return false;
+ e.gold-=cost;iv[k]++;
+ log('적국 내정 개발',IV[k][0]+' '+iv[k]+'단계 달성 ('+IV[k][1]+')','n',n);
+ return true;
+}
+function aiEliminate(winN,loseN){
+ const l=S.nd[loseN];l.land=0;l.alive=false;
+ own(loseN).forEach(h=>{S.sh[h].owner=winN;S.sh[h].t=z()});
+ if(S.al[S.pc]===loseN){delete S.al[S.pc];delete S.al[loseN]}
+ if(S.tg==='@'+loseN)S.tg='';
+ if(S.coalition){S.coalition=false;if(S.na&&S.na.exp===9999)S.na=null}
+ log('대륙 격변 · 국가 멸망',winN+'이(가) '+loseN+'의 영토를 모두 빼앗아 멸망시켰습니다!','sys',winN);
+}
+
+// 9) 인간형 전략 판단 엔진 (npcTurn)
+npcTurn=function(n,q,coalRole,raidedSet){
+ const e=S.nd[n],p=S.pd,iv=aiInvOf(e),others=alive().filter(x=>x!==n),on=others[0],oe=on&&S.nd[on];
+ const nsOwn=own(n),hasGold=nsOwn.includes('중원 황금상단'),hasFood=nsOwn.includes('서라 대곡창'),hasIce=nsOwn.includes('빙하 전초지'),fcMul=hasFood?.9:1;
+ const ai=DF[S.df].ai;
+
+ // (1) 정기 수입 + 시설 수입 + 군량 유지
+ e.gold+=Math.floor(3000*ai)+(hasGold?2500:0)+iv.com*800;
+ e.food+=Math.floor(2000*ai)+(hasFood?2000:0)+iv.farm*700;
+ if(hasIce&&e.min<100)e.min++;
+ const shFx=[];if(hasGold)shFx.push('황금상단 금화 +2,500');if(hasFood)shFx.push('서라 대곡창 군량 +2,000');if(hasIce)shFx.push('빙하 전초지 민심 +1');
+ if(shFx.length)log('거점 수익 발생',shFx.join(' · '),'sys',n);
+ {const up=Math.floor((tot(e.t)+gar(n)*.5)*UPK);if(e.food>=up)e.food-=up;else{e.food=0;K.forEach(k=>e
+ <script>
 // ═══ 패치 4 : 비겹침 반응형 지도 · 국가별 지형/건물 점령 렌더링 · 부드러운 곡선 국경 · 무깜빡임 UI ═══
 (function(){
 if(typeof mapHTML!=='function'||typeof CO==='undefined')return;
